@@ -24,8 +24,45 @@ describe("bug answers (EV-97 phase 2)", () => {
     expect(userRefsSchema.parse([{ id: "u-1", name: null }])[0]?.name).toBe("");
   });
 
+  // EV-19: sent to bug moderators only
+  it("reads the original report and whether it was reworded", () => {
+    const [read] = bugsSchema.parse([
+      {
+        ...bug,
+        originalTitle: "crash!!",
+        originalDescription: "it crashes",
+        reworded: true,
+      },
+    ]);
+    expect(read).toMatchObject({
+      originalTitle: "crash!!",
+      originalDescription: "it crashes",
+      reworded: true,
+    });
+  });
+
+  it("reads an original sent as null as not known", () => {
+    const [read] = bugsSchema.parse([
+      {
+        ...bug,
+        originalTitle: null,
+        originalDescription: null,
+        reworded: true,
+      },
+    ]);
+    expect(read?.originalTitle).toBeUndefined();
+    expect(read?.originalDescription).toBeUndefined();
+  });
+
+  it("reads a report without the original fields", () => {
+    const [read] = bugsSchema.parse([bug]);
+    expect(read?.originalTitle).toBeUndefined();
+    expect(read?.reworded).toBeUndefined();
+  });
+
   it.each([
     ["an unknown priority", { priority: "urgent" }],
+    ["a reworded flag given as text", { reworded: "true" }],
     ["a missing title", { title: undefined }],
   ])("refuses a report with %s", (_name, change) => {
     expect(bugsSchema.safeParse([{ ...bug, ...change }]).success).toBe(false);

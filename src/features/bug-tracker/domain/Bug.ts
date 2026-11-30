@@ -25,6 +25,15 @@ export interface Bug {
   attachments?: BugAttachment[];
   reporterEmail?: string;
   assignedAdmins?: BugUserRef[];
+  // The report as its author wrote it, before an administrator reworded
+  // it (EV-19). Sent to bug moderators (bugs::update) only, and absent when
+  // the server keeps no original: report published before 2026-11-30, or
+  // purged
+  originalTitle?: string;
+  originalDescription?: string;
+  // True when the report was reworded. Computed by the server, which strips
+  // the footer it adds under the issue text: the screen never compares texts
+  reworded?: boolean;
 }
 
 export interface BugAttachment {

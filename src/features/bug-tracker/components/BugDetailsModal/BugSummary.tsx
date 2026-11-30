@@ -1,4 +1,4 @@
-import type { FC } from "react";
+import { type CSSProperties, type FC, useId } from "react";
 import { Badge, Col, Row } from "react-bootstrap";
 import { DateTime } from "@/shared/components/DateTime";
 import { attachmentUrl } from "../../api/attachmentUrl";
@@ -20,22 +20,54 @@ const BugHeading: FC<{ bug: Bug }> = ({ bug }) => (
   </div>
 );
 
+const textBoxStyle: CSSProperties = {
+  whiteSpace: "pre-wrap",
+  maxHeight: "300px",
+  overflowY: "auto",
+  border: "1px solid #dee2e6",
+};
+
 const BugDescription: FC<{ bug: Bug }> = ({ bug }) => (
   <div className="mb-4">
     <h6 className="text-muted">Description</h6>
     <div
       className="bg-light p-3 rounded text-dark font-sans-serif"
-      style={{
-        whiteSpace: "pre-wrap",
-        maxHeight: "300px",
-        overflowY: "auto",
-        border: "1px solid #dee2e6",
-      }}
+      style={textBoxStyle}
     >
       {bug.description}
     </div>
   </div>
 );
+
+const NotKnown: FC = () => <em className="text-secondary">Not known</em>;
+
+/**
+ * The report as its author wrote it, when an administrator reworded it
+ * (EV-19). An original the server did not keep is "not known".
+ */
+const OriginalReport: FC<{ bug: Bug }> = ({ bug }) => {
+  const headingId = useId();
+  return (
+    <section className="mb-4" aria-labelledby={headingId}>
+      <h6 id={headingId} className="text-muted">
+        Original report
+      </h6>
+      <p className="small text-secondary mb-2">
+        As the reporter wrote it, before an administrator reworded it.
+      </p>
+      <div
+        className="bg-light p-3 rounded text-dark font-sans-serif"
+        style={textBoxStyle}
+      >
+        <strong>Title: </strong>
+        {bug.originalTitle ?? <NotKnown />}
+        <br />
+        <strong>Description: </strong>
+        {bug.originalDescription ?? <NotKnown />}
+      </div>
+    </section>
+  );
+};
 
 const creatorOf = (bug: Bug): string =>
   bug.githubCreator ? `@${bug.githubCreator}` : bug.createdBy?.name || "System";
@@ -119,6 +151,7 @@ export const BugSummary: FC<{ bug: Bug }> = ({ bug }) => (
   <>
     <BugHeading bug={bug} />
     <BugDescription bug={bug} />
+    {bug.reworded === true ? <OriginalReport bug={bug} /> : null}
     <BugFacts bug={bug} />
     {bug.githubRepo && bug.gitIssueNumber ? (
       <GitHubLink repo={bug.githubRepo} issueNumber={bug.gitIssueNumber} />

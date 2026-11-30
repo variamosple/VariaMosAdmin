@@ -361,6 +361,65 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
     await expect(page.getByRole("tabpanel")).toContainText("No bugs found.");
   });
 
+  test("shows the original report of a reworded bug, and of no other (EV-19)", async ({
+    page,
+  }) => {
+    const reworded = {
+      id: "gh-1",
+      title: "Saving a model fails",
+      priority: "high",
+      status: "open",
+      category: "Editor",
+      // The issue body, footer included, as the sync copies it
+      description:
+        "Saving a model fails with an error.\n\n---\nReported from VariaMos",
+      githubRepo: "owner/repo",
+      gitIssueNumber: 7,
+      attachments: [],
+      originalTitle: "crash!!! call me at 555-0100",
+      originalDescription: null,
+      reworded: true,
+    };
+    // As an account without bugs::update, or a report with no original, gets it
+    const plain = {
+      id: "gh-2",
+      title: "Laggy scrolling",
+      priority: "low",
+      status: "open",
+      category: "Backend",
+      description: "Scrolling lags.\n\n---\nReported from VariaMos",
+      githubRepo: "owner/repo",
+      gitIssueNumber: 8,
+      attachments: [],
+    };
+
+    await page.route("**/bugs*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [reworded, plain] }),
+      });
+    });
+
+    await loginAndGoToBugs(page);
+
+    const rows = bugRows(page);
+    const modal = page.getByRole("dialog");
+    const originalReport = modal.getByRole("region", {
+      name: "Original report",
+    });
+
+    await rows.nth(0).getByRole("button", { name: "Details" }).click();
+    await expect(originalReport).toContainText("crash!!! call me at 555-0100");
+    await expect(originalReport).toContainText("Description: Not known");
+    await modal.getByRole("button", { name: "Close" }).first().click();
+    await expect(modal).toBeHidden();
+
+    await rows.nth(1).getByRole("button", { name: "Details" }).click();
+    await expect(modal).toContainText("Laggy scrolling");
+    await expect(originalReport).toHaveCount(0);
+  });
+
   test("should display Local Inbox bugs, access attachments, and perform Approve/Reject actions", async ({
     page,
   }) => {
