@@ -1,6 +1,5 @@
 import {
   type ResponseModel,
-  useSession,
   withPageVisit,
 } from "@variamosple/variamos-components";
 import { type FC, useState } from "react";
@@ -20,6 +19,7 @@ import {
   NOTIFICATION_DISPATCH_PERMISSION,
 } from "@/shared/components/AnnouncementModal";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { BackgroundTasksBlock } from "../../components/BackgroundTasksBlock";
 import { BackupStatusLine } from "../../components/BackupStatusLine";
@@ -138,6 +138,8 @@ const ActionConfirmation: FC<ActionConfirmationProps> = (props) => {
   );
 };
 
+const MICRO_SERVICE_UPDATE_PERMISSION = "micro-services::update";
+
 const ANNOUNCE_HINT =
   'Users working in it can be warned first with "Announce maintenance" on its row.';
 
@@ -184,10 +186,11 @@ const MicroServiceListPageComponent: FC = () => {
   >(undefined);
   const list = useMicroServiceList();
   const { microServices, listState } = list;
+  const can = useCan();
   // Offered to whoever may send announcements; the server checks it again
-  const canAnnounce = (useSession()?.user?.permissions ?? []).includes(
-    NOTIFICATION_DISPATCH_PERMISSION,
-  );
+  const canAnnounce = can(NOTIFICATION_DISPATCH_PERMISSION);
+  // Start, stop, restart and parameters need micro-services::update (FEA-09)
+  const canUpdate = can(MICRO_SERVICE_UPDATE_PERMISSION);
   const [announcement, setAnnouncement] = useState<AnnouncementDraft | null>(
     null,
   );
@@ -221,9 +224,11 @@ const MicroServiceListPageComponent: FC = () => {
         totalPages={list.totalPages}
         currentPage={list.currentPage}
         onPageChange={list.onPageChange}
-        onMicroServiceStart={list.onMicroServiceStart}
-        onMicroServiceRestart={list.onMicroServiceRestart}
-        onMicroServiceStop={list.onMicroServiceStop}
+        onMicroServiceStart={canUpdate ? list.onMicroServiceStart : undefined}
+        onMicroServiceRestart={
+          canUpdate ? list.onMicroServiceRestart : undefined
+        }
+        onMicroServiceStop={canUpdate ? list.onMicroServiceStop : undefined}
         onMicroServiceConfigure={(ms) => setSelectedConfigService(ms)}
         onMicroServiceAnnounce={
           canAnnounce
@@ -242,6 +247,7 @@ const MicroServiceListPageComponent: FC = () => {
             selectedConfigService.serviceName
           }
           onHide={() => setSelectedConfigService(undefined)}
+          readOnly={!canUpdate}
         />
       ) : null}
 

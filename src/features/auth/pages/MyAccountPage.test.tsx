@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
+import { useSession } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
+import { MemoryRouter } from "react-router-dom";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
 import { MyAccountPage } from "./MyAccountPage";
@@ -114,6 +116,12 @@ describe("MyAccountPage Component", () => {
 
   beforeEach(() => {
     pushToast.mockClear();
+    vi.mocked(useSession).mockReturnValue({
+      user: {
+        id: "1",
+        permissions: ["my-account::query", "my-account::update"],
+      },
+    } as never);
     server.use(
       http.get(apiTarget("/auth/my-account"), () => {
         return HttpResponse.json({ data: mockUser });
@@ -303,5 +311,56 @@ describe("MyAccountPage Component", () => {
     await userEvent.click(retry);
 
     expect(await screen.findByText("John Doe")).toBeInTheDocument();
+  });
+
+  // FRS-13: every change of the account needs my-account::update
+  it("shows the account without any change to an account that may only read it", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "1", permissions: ["my-account::query"] },
+    } as never);
+    render(<MyAccountPage />);
+
+    expect(await screen.findByText("John Doe")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit information" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Update" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Change" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // FRS-13: a guest has no account to read; the server would refuse it
+  it("tells a session without an account where to sign in, and reads nothing", async () => {
+    let reads = 0;
+    server.use(
+      http.get(apiTarget("/auth/my-account"), () => {
+        reads += 1;
+        return HttpResponse.json({ data: mockUser });
+      }),
+    );
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "guest", permissions: ["languages::query"] },
+    } as never);
+    render(
+      <MemoryRouter>
+        <MyAccountPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/lacks my-account::query/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "sign in" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    expect(screen.getByRole("link", { name: "create one" })).toHaveAttribute(
+      "href",
+      "/sign-up",
+    );
+    expect(reads).toBe(0);
   });
 });

@@ -42,9 +42,17 @@ vi.mock("@/shared/context/ToastContext", async () => ({
 // Mock @variamosple/variamos-components
 const mockLoadData = vi.fn();
 const mockOnPageChange = vi.fn();
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: ["roles::query", "roles::update"] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   return {
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     useRouter: () => ({
       navigate: mockNavigate,
     }),
@@ -114,6 +122,7 @@ describe("RoleDetailsPage Component", () => {
   > | null = null;
 
   beforeEach(() => {
+    rights.permissions = ["roles::query", "roles::update"];
     vi.clearAllMocks();
     delayRoleQuery = false;
     createRolePermissionCalled = 0;
@@ -191,6 +200,20 @@ describe("RoleDetailsPage Component", () => {
     expect(await screen.findByText("Admin Role")).toBeInTheDocument();
     expect(screen.getByText("READ_PRIVILEGES")).toBeInTheDocument();
     expect(screen.getByText("WRITE_PRIVILEGES")).toBeInTheDocument();
+  });
+
+  // FEB-04: the page reads with roles::query, changes with roles::update
+  it("shows the permissions without changing them to an account that may only read", async () => {
+    rights.permissions = ["roles::query"];
+    render(<RoleDetailsPage />);
+
+    expect(await screen.findByText("READ_PRIVILEGES")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("role-permission-form"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTitle("Delete role permission"),
+    ).not.toBeInTheDocument();
   });
 
   it("navigates back to /roles when clicking Back button", async () => {

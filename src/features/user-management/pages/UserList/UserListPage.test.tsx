@@ -14,11 +14,19 @@ import type { User } from "../../domain/Entity/User";
 import type { UsersFilter } from "../../domain/Entity/UsersFilter";
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: ["users::update", "users::delete"] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = require("react") as typeof import("react");
   const { useState, useCallback } = React;
   return {
     withPageVisit: (component: ComponentType) => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     useRouter: () => ({
       navigate: mockNavigate,
     }),
@@ -122,6 +130,7 @@ vi.mock("@variamosple/variamos-components", async () => {
 
 describe("UserListPage Integration", () => {
   beforeEach(() => {
+    rights.permissions = ["users::update", "users::delete"];
     vi.clearAllMocks();
 
     server.use(
@@ -339,5 +348,20 @@ describe("UserListPage Integration", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(SYSTEM_ERROR_MESSAGE)).toHaveLength(1);
     consoleSpy.mockRestore();
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["users::query"];
+    renderPage(<UserListPage />);
+
+    expect(await screen.findByText("Admin User")).toBeInTheDocument();
+    expect(
+      screen.queryByTitle("Generate password reset link"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Disable user")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Enable user")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete user")).not.toBeInTheDocument();
+    expect(screen.getAllByTitle("See user details").length).toBeGreaterThan(0);
   });
 });

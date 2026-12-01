@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {
   hasUnsavedInput,
   ResponseModel,
+  useSession,
 } from "@variamosple/variamos-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryRoleChoices } from "@/features/role-management/api/RoleRepository";
@@ -63,6 +64,16 @@ describe("NotificationsAdminPage Component Tests", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useSession).mockReturnValue({
+      user: {
+        id: "admin",
+        permissions: [
+          "admin::notifications::dispatch",
+          "roles::query",
+          "users::query",
+        ],
+      },
+    } as never);
 
     const usersResponse = new ResponseModel<User[]>("success");
     usersResponse.data = mockUsers;
@@ -125,6 +136,25 @@ describe("NotificationsAdminPage Component Tests", () => {
     expect(adminCheck).not.toBeChecked();
     await userEvent.click(adminCheck);
     expect(adminCheck).toBeChecked();
+  });
+
+  // FEA-11: listing roles and searching accounts need their own rights;
+  // without them, broadcasting stays, the targeting says what it lacks
+  it("keeps only the broadcast for an account that may only dispatch", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "sender", permissions: ["admin::notifications::dispatch"] },
+    } as never);
+    render(<NotificationsAdminPage />);
+
+    expect(await screen.findByLabelText(/Broadcast/i)).toBeEnabled();
+    expect(screen.getByLabelText(/By Role/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Specific Users/i)).toBeDisabled();
+    expect(
+      screen.getByText(
+        "By Role needs roles::query. Specific Users needs users::query.",
+      ),
+    ).toBeInTheDocument();
+    expect(queryRoleChoices).not.toHaveBeenCalled();
   });
 
   it("sends to the users chosen with the server search", async () => {

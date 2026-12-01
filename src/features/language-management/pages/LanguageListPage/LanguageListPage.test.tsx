@@ -4,6 +4,11 @@ import { lastOf } from "../../../../shared/tests/lastOf";
 import { LanguageListPage } from "./index";
 
 // Mock @variamosple/variamos-components completely to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: ["admin::languages::update"] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = await import("react");
   const { useState, useCallback } = React;
@@ -13,6 +18,9 @@ vi.mock("@variamosple/variamos-components", async () => {
       await import("@/shared/tests/mocks/variamosComponents")
     ).formInput()),
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     ResponseModel: class ResponseModel<T> {
       errorCode?: number;
       message?: string;
@@ -112,6 +120,7 @@ vi.mock("@/shared/components/ConfirmationModal", async () => {
 
 describe("LanguageListPage", () => {
   beforeEach(() => {
+    rights.permissions = ["admin::languages::update"];
     vi.clearAllMocks();
   });
 
@@ -229,5 +238,20 @@ describe("LanguageListPage", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("confirm-modal")).not.toBeInTheDocument();
     });
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["admin::languages::query"];
+    renderPage(<LanguageListPage />);
+
+    expect(await screen.findByText("English")).toBeInTheDocument();
+    expect(screen.queryByTitle("Edit language")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Deactivate language")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Activate language")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete language")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Show/Hide language details").length,
+    ).toBeGreaterThan(0);
   });
 });

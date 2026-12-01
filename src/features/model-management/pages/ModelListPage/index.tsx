@@ -6,6 +6,7 @@ import { ModelFormModal } from "@/features/model-management/components/ModelForm
 import { ModelList } from "@/features/model-management/components/ModelList";
 import { ModelSearchForm } from "@/features/model-management/components/ModelSearchForm";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { useModelList } from "../../hooks/useModelList";
 
@@ -13,6 +14,9 @@ const ModelListPageComponent: FC = () => {
   usePageTitle("Models");
   const list = useModelList();
   const { toDeleteModel } = list;
+  // The server refuses these actions without the right: not offered (FEB-04)
+  const can = useCan();
+  const canUpdate = can("admin::models::update");
   return (
     <Container fluid="sm" className="my-2">
       <Row className="align-items-center">
@@ -20,9 +24,11 @@ const ModelListPageComponent: FC = () => {
           <h1 className="mb-0">Models list</h1>
         </Col>
         <Col className="text-end">
-          <Button variant="primary" onClick={() => list.setShowCreate(true)}>
-            <Plus className="me-1" /> Create model
-          </Button>
+          {can("admin::models::create") && (
+            <Button variant="primary" onClick={() => list.setShowCreate(true)}>
+              <Plus className="me-1" /> Create model
+            </Button>
+          )}
         </Col>
       </Row>
       <hr />
@@ -69,10 +75,15 @@ const ModelListPageComponent: FC = () => {
         totalPages={list.totalPages}
         currentPage={list.currentPage}
         onPageChange={list.onPageChange}
-        onModelEdit={list.onModelEdit}
-        onModelDelete={list.onModelDelete}
-        onModelToggleLevel={list.onModelToggleLevel}
-        onModelToggleVisibility={list.onModelToggleVisibility}
+        onModelEdit={canUpdate ? list.onModelEdit : undefined}
+        onModelDelete={
+          can("admin::models::delete") ? list.onModelDelete : undefined
+        }
+        // Level and visibility are changes of the model (admin::models::update)
+        onModelToggleLevel={canUpdate ? list.onModelToggleLevel : undefined}
+        onModelToggleVisibility={
+          canUpdate ? list.onModelToggleVisibility : undefined
+        }
       />
 
       <ConfirmationModal

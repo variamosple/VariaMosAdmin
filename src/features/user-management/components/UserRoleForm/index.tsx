@@ -90,6 +90,8 @@ export const UserRoleForm: FC<UserRoleFormProps> = ({
               isSearchable={true}
               searchInput={searchInput}
               setSearchInput={onSearchChange}
+              // The message shows by itself (T-30); the field says it too
+              isInvalid={Boolean(errors.roleId)}
             />
           )}
         />

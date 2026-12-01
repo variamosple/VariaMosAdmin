@@ -13,10 +13,11 @@ import { UserRowComponent } from "./UserRow";
 export interface UserListParameters extends PaginationControlsProps {
   items: User[];
   state?: ListState;
-  onUserResetLink: (user: User) => void;
-  onUserDisable: (user: User) => void;
-  onUserEnable: (user: User) => void;
-  onUserDelete: (user: User) => void;
+  // Left out when the account has no right to the action (FEB-04)
+  onUserResetLink?: (user: User) => void;
+  onUserDisable?: (user: User) => void;
+  onUserEnable?: (user: User) => void;
+  onUserDelete?: (user: User) => void;
   sort?: ListSort<UserSortField>;
   onSort?: (field: UserSortField) => void;
 }

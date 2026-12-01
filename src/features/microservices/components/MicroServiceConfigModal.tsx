@@ -42,6 +42,9 @@ export interface MicroServiceConfigModalProps {
   serviceName: string;
   displayName: string;
   onHide: () => void;
+  // Without micro-services::update: the parameters are shown, not changed
+  // (FEA-09)
+  readOnly?: boolean;
 }
 
 // The parameters and the audit trail of the service, read when shown
@@ -292,7 +295,8 @@ const ConfigEditButton: FC<{
 const ConfigRow: FC<{
   config: MicroServiceConfigItem;
   edit: ParameterEdit;
-}> = ({ config, edit }) => (
+  readOnly: boolean;
+}> = ({ config, edit, readOnly }) => (
   <tr>
     <td className="fw-semibold text-break">{config.key}</td>
     <ConfigValueCell config={config} edit={edit} />
@@ -310,7 +314,9 @@ const ConfigRow: FC<{
     </td>
     <td className="text-end">
       <div className="d-flex justify-content-end gap-1">
-        {!config.isReadOnly && <ConfigEditButton config={config} edit={edit} />}
+        {config.isReadOnly || readOnly ? null : (
+          <ConfigEditButton config={config} edit={edit} />
+        )}
       </div>
     </td>
   </tr>
@@ -326,9 +332,11 @@ interface ConfigsTabProps {
   settings: ServiceSettings;
   edit: ParameterEdit;
   adding: NewParameter;
+  readOnly: boolean;
 }
 
-const ConfigsTab: FC<ConfigsTabProps> = ({ settings, edit, adding }) => {
+const ConfigsTab: FC<ConfigsTabProps> = (props) => {
+  const { settings, edit, adding, readOnly } = props;
   const { configs, loading, saveError } = settings;
   const { showAddForm, setShowAddForm } = adding;
   return (
@@ -346,22 +354,29 @@ const ConfigsTab: FC<ConfigsTabProps> = ({ settings, edit, adding }) => {
         <span className="small text-muted">
           Runtime parameters & environment overrides for this service.
         </span>
-        <Button
-          size="sm"
-          variant={showAddForm ? "outline-secondary" : "outline-primary"}
-          onClick={() => setShowAddForm(!showAddForm)}
-        >
-          <PlusLg size={14} className="me-1" />
-          {showAddForm ? "Cancel" : "Add parameter"}
-        </Button>
+        {readOnly ? null : (
+          <Button
+            size="sm"
+            variant={showAddForm ? "outline-secondary" : "outline-primary"}
+            onClick={() => setShowAddForm(!showAddForm)}
+          >
+            <PlusLg size={14} className="me-1" />
+            {showAddForm ? "Cancel" : "Add parameter"}
+          </Button>
+        )}
       </div>
-      {showAddForm ? <AddParameterForm adding={adding} /> : null}
+      {showAddForm && !readOnly ? <AddParameterForm adding={adding} /> : null}
       {loading ? <LoadingSpinner /> : null}{" "}
       {!loading && configs.length === 0 && (
         <div className="text-muted text-center my-4">
-          No custom configuration parameters found for this service. Click{" "}
-          <strong>Add parameter</strong> above to configure environment
-          overrides.
+          No custom configuration parameters found for this service.
+          {readOnly ? null : (
+            <>
+              {" "}
+              Click <strong>Add parameter</strong> above to configure
+              environment overrides.
+            </>
+          )}
         </div>
       )}{" "}
       {!loading && configs.length > 0 && (
@@ -377,7 +392,12 @@ const ConfigsTab: FC<ConfigsTabProps> = ({ settings, edit, adding }) => {
           </thead>
           <tbody>
             {configs.map((config) => (
-              <ConfigRow key={config.key} config={config} edit={edit} />
+              <ConfigRow
+                key={config.key}
+                config={config}
+                edit={edit}
+                readOnly={readOnly}
+              />
             ))}
           </tbody>
         </Table>
@@ -458,6 +478,7 @@ const MicroServiceConfigModalDialog: FC<MicroServiceConfigModalProps> = ({
   serviceName,
   displayName,
   onHide,
+  readOnly = false,
 }) => {
   const [activeTab, setActiveTab] = useState<string>("configs");
   const settings = useServiceSettings(show, serviceName);
@@ -500,7 +521,12 @@ const MicroServiceConfigModalDialog: FC<MicroServiceConfigModalProps> = ({
             eventKey="configs"
             title={`Configurations (${settings.configs.length})`}
           >
-            <ConfigsTab settings={settings} edit={edit} adding={adding} />
+            <ConfigsTab
+              settings={settings}
+              edit={edit}
+              adding={adding}
+              readOnly={readOnly}
+            />
           </Tab>
 
           <Tab

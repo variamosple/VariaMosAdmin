@@ -5,6 +5,15 @@ import { lastOf } from "../../../../shared/tests/lastOf";
 import { ModelListPage } from "./index";
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: [
+    "admin::models::create",
+    "admin::models::update",
+    "admin::models::delete",
+  ] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = require("react") as typeof import("react");
   const { useState, useCallback } = React;
@@ -14,6 +23,9 @@ vi.mock("@variamosple/variamos-components", async () => {
       await import("@/shared/tests/mocks/variamosComponents")
     ).formInput()),
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     ResponseModel: class ResponseModel<T> {
       errorCode?: number;
       message?: string;
@@ -110,6 +122,11 @@ vi.mock("@/shared/components/ConfirmationModal", async () => {
 
 describe("ModelListPage Integration", () => {
   beforeEach(() => {
+    rights.permissions = [
+      "admin::models::create",
+      "admin::models::update",
+      "admin::models::delete",
+    ];
     vi.clearAllMocks();
   });
 
@@ -149,5 +166,27 @@ describe("ModelListPage Integration", () => {
     await waitFor(() => {
       expect(screen.queryByText("Edit a Model")).not.toBeInTheDocument();
     });
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["admin::models::query"];
+    renderPage(<ModelListPage />);
+
+    expect(await screen.findByText("Model One")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create model" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Edit model")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete model")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTitle("Toggle model level (Domain/Application)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTitle("Toggle model visibility (Public/Private)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Show/Hide model details").length,
+    ).toBeGreaterThan(0);
   });
 });

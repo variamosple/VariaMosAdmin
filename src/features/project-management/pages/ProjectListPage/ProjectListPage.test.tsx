@@ -8,6 +8,15 @@ import { lastOf } from "../../../../shared/tests/lastOf";
 import { ProjectListPage } from "./index";
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: [
+    "admin::projects::create",
+    "admin::projects::update",
+    "admin::projects::delete",
+  ] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = require("react") as typeof import("react");
   const { useState, useCallback } = React;
@@ -17,6 +26,9 @@ vi.mock("@variamosple/variamos-components", async () => {
       await import("@/shared/tests/mocks/variamosComponents")
     ).formInput()),
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     ResponseModel: class ResponseModel<T> {
       errorCode?: number;
       message?: string;
@@ -113,6 +125,11 @@ vi.mock("@/shared/components/ConfirmationModal", async () => {
 
 describe("ProjectListPage Integration", () => {
   beforeEach(() => {
+    rights.permissions = [
+      "admin::projects::create",
+      "admin::projects::update",
+      "admin::projects::delete",
+    ];
     vi.clearAllMocks();
   });
 
@@ -228,5 +245,21 @@ describe("ProjectListPage Integration", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(SYSTEM_ERROR_MESSAGE)).toHaveLength(1);
     consoleSpy.mockRestore();
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["admin::projects::query"];
+    renderPage(<ProjectListPage />);
+
+    expect(await screen.findByText("Project One")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create project" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Edit project")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete project")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Show/Hide project details").length,
+    ).toBeGreaterThan(0);
   });
 });

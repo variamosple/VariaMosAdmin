@@ -2,6 +2,7 @@ import { withPageVisit } from "@variamosple/variamos-components";
 import type { FC } from "react";
 import { Container } from "react-bootstrap";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { LanguageFormModal } from "../../components/LanguageFormModal";
 import { LanguageList } from "../../components/LanguageList";
@@ -11,6 +12,8 @@ import { useLanguageList } from "../../hooks/useLanguageList";
 const LanguageListPageComponent: FC = () => {
   usePageTitle("Languages");
   const list = useLanguageList();
+  // Every change of a language needs admin::languages::update (FEB-04)
+  const canUpdate = useCan()("admin::languages::update");
   const { toDeleteLanguage, toToggleLanguage } = list;
 
   return (
@@ -43,10 +46,14 @@ const LanguageListPageComponent: FC = () => {
         totalPages={list.totalPages}
         currentPage={list.currentPage}
         onPageChange={list.onPageChange}
-        onLanguageEdit={list.onLanguageEdit}
-        onLanguageDelete={list.onLanguageDelete}
-        onLanguageActivate={list.onLanguageActivateClick}
-        onLanguageDeactivate={list.onLanguageDeactivateClick}
+        onLanguageEdit={canUpdate ? list.onLanguageEdit : undefined}
+        onLanguageDelete={canUpdate ? list.onLanguageDelete : undefined}
+        onLanguageActivate={
+          canUpdate ? list.onLanguageActivateClick : undefined
+        }
+        onLanguageDeactivate={
+          canUpdate ? list.onLanguageDeactivateClick : undefined
+        }
       />
 
       <ConfirmationModal

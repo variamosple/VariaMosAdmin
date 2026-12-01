@@ -14,8 +14,8 @@ import type { ListState } from "@/shared/hooks/usePagedList";
 export interface PermissionListParameters extends PaginationControlsProps {
   items: Permission[];
   state?: ListState;
-  onPermissionEdit: (permission: Permission) => void;
-  onPermissionDelete: (permission: Permission) => void;
+  onPermissionEdit?: (permission: Permission) => void;
+  onPermissionDelete?: (permission: Permission) => void;
   sort?: ListSort<PermissionSortField>;
   onSort?: (field: PermissionSortField) => void;
 }
@@ -51,19 +51,23 @@ export const PermissionList: FC<PermissionListParameters> = ({
 
               <td>
                 <ButtonGroup size="sm">
-                  <IconButton
-                    variant="primary"
-                    onClick={() => onPermissionEdit(permission)}
-                    label="Edit permission"
-                    icon={<PencilFill />}
-                  />
+                  {onPermissionEdit ? (
+                    <IconButton
+                      variant="primary"
+                      onClick={() => onPermissionEdit(permission)}
+                      label="Edit permission"
+                      icon={<PencilFill />}
+                    />
+                  ) : null}
 
-                  <IconButton
-                    variant="danger"
-                    onClick={() => onPermissionDelete(permission)}
-                    label="Delete permission"
-                    icon={<TrashFill />}
-                  />
+                  {onPermissionDelete ? (
+                    <IconButton
+                      variant="danger"
+                      onClick={() => onPermissionDelete(permission)}
+                      label="Delete permission"
+                      icon={<TrashFill />}
+                    />
+                  ) : null}
                 </ButtonGroup>
               </td>
             </tr>

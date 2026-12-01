@@ -5,7 +5,9 @@ import { renderPage } from "@/shared/tests/render";
 import { MicroServiceListPage } from "./index";
 
 // The permissions of the signed-in user, changed by the tests
-const session = vi.hoisted(() => ({ permissions: [] as string[] }));
+const session = vi.hoisted(() => ({
+  permissions: ["micro-services::update"] as string[],
+}));
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
 vi.mock("@variamosple/variamos-components", async () => {
@@ -96,7 +98,7 @@ vi.mock("@patternfly/react-log-viewer", async () => {
 describe("MicroServiceListPage Integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    session.permissions = [];
+    session.permissions = ["micro-services::update"];
 
     server.use(
       http.get("*/v1/micro-services", () => {
@@ -168,6 +170,20 @@ describe("MicroServiceListPage Integration", () => {
     // Wait for MSW responses
     expect(await screen.findByText("Service A")).toBeInTheDocument();
     expect(screen.getByText("Service B")).toBeInTheDocument();
+  });
+
+  // FEA-09: start, stop and restart need micro-services::update
+  it("offers no action on a service to an account that may only watch", async () => {
+    session.permissions = ["micro-services::query"];
+    renderPage(<MicroServiceListPage />);
+
+    expect(await screen.findByText("Service B")).toBeInTheDocument();
+    expect(screen.queryByTitle("Start Service")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Restart Service")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Stop Service")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Configure service parameters").length,
+    ).toBeGreaterThan(0);
   });
 
   it("handles start microservice action correctly", async () => {
@@ -358,7 +374,10 @@ describe("MicroServiceListPage Integration", () => {
   });
 
   it("suggests a maintenance announcement for the service of the row (EV-86)", async () => {
-    session.permissions = ["admin::notifications::dispatch"];
+    session.permissions = [
+      "micro-services::update",
+      "admin::notifications::dispatch",
+    ];
     const { user } = renderPage(<MicroServiceListPage />);
     expect(await screen.findByText("Service A")).toBeInTheDocument();
 
@@ -377,7 +396,10 @@ describe("MicroServiceListPage Integration", () => {
   });
 
   it("reminds whoever may announce it before a restart", async () => {
-    session.permissions = ["admin::notifications::dispatch"];
+    session.permissions = [
+      "micro-services::update",
+      "admin::notifications::dispatch",
+    ];
     const { user } = renderPage(<MicroServiceListPage />);
     expect(await screen.findByText("Service A")).toBeInTheDocument();
 

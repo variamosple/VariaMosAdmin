@@ -14,6 +14,7 @@ export const InfiniteSelect = <ValueType,>({
   placeholder = "Select",
   handleSelect,
   setSearchInput,
+  isInvalid = false,
 }: SelectProps<ValueType>) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -67,7 +68,8 @@ export const InfiniteSelect = <ValueType,>({
       <button
         type="button"
         onClick={toggleDropDown}
-        className="text-start form-select"
+        className={`text-start form-select${isInvalid ? " is-invalid" : ""}`}
+        aria-invalid={isInvalid ? true : undefined}
       >
         {isSearchable ? (
           <input

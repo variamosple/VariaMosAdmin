@@ -10,10 +10,10 @@ import { LanguageRowComponent } from "./LanguageRow";
 export interface LanguageListProps extends PaginationControlsProps {
   items: Language[];
   state?: ListState;
-  onLanguageEdit: (language: Language) => void;
-  onLanguageDelete: (language: Language) => void;
-  onLanguageActivate: (language: Language) => void;
-  onLanguageDeactivate: (language: Language) => void;
+  onLanguageEdit?: (language: Language) => void;
+  onLanguageDelete?: (language: Language) => void;
+  onLanguageActivate?: (language: Language) => void;
+  onLanguageDeactivate?: (language: Language) => void;
 }
 
 export const LanguageList: FC<LanguageListProps> = ({

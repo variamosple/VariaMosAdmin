@@ -289,6 +289,25 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     expect(screen.queryByTitle("Edit parameter")).not.toBeInTheDocument();
   });
 
+  // FEA-09: reading needs micro-services::query, changing ::update
+  it("shows the parameters without any change when read only", async () => {
+    render(
+      <MicroServiceConfigModal
+        show={true}
+        serviceName="ms_admin"
+        displayName="Administration Service"
+        onHide={vi.fn()}
+        readOnly
+      />,
+    );
+
+    expect(await screen.findByText("MAX_CONNECTIONS")).toBeInTheDocument();
+    expect(screen.queryByTitle("Edit parameter")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Add parameter/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("supports inline editing of editable parameters", async () => {
     const user = userEvent.setup();
     const updatedConfig: MicroServiceConfigItem = {

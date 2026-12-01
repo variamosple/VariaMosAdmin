@@ -5,8 +5,30 @@ import { PermissionFormModal } from "@/features/permission-management/components
 import { PermissionList } from "@/features/permission-management/components/PermissionList";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { SearchForm } from "@/shared/components/SearchForm";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { usePermissionList } from "../../hooks/usePermissionList";
+
+// The title, with Create only for an account allowed to (FEB-04)
+const PermissionsHeading: FC<{ onCreate?: () => void }> = ({ onCreate }) => (
+  <div className="d-flex justify-content-between align-items-end">
+    <h1 className="mb-0">Permissions list</h1>
+
+    <div>
+      {onCreate ? <Button onClick={onCreate}>Create permission</Button> : null}
+    </div>
+  </div>
+);
+
+// The server refuses these actions without the right: not offered (FEB-04)
+const usePermissionRights = () => {
+  const can = useCan();
+  return {
+    canCreate: can("permissions::create"),
+    canEdit: can("permissions::update"),
+    canDelete: can("permissions::delete"),
+  };
+};
 
 const PermissionListPageComponent: FC = () => {
   usePageTitle("Permissions");
@@ -40,16 +62,13 @@ const PermissionListPageComponent: FC = () => {
     onSort,
     listState,
   } = usePermissionList();
+  const { canCreate, canEdit, canDelete } = usePermissionRights();
 
   return (
     <Container fluid="sm" className="my-2">
-      <div className="d-flex justify-content-between align-items-end">
-        <h1 className="mb-0">Permissions list</h1>
-
-        <div>
-          <Button onClick={() => setShowCreate(true)}>Create permission</Button>
-        </div>
-      </div>
+      <PermissionsHeading
+        onCreate={canCreate ? () => setShowCreate(true) : undefined}
+      />
       <hr />
 
       <PermissionFormModal
@@ -86,8 +105,8 @@ const PermissionListPageComponent: FC = () => {
         totalPages={totalPages}
         currentPage={currentPage}
         onPageChange={onPageChange}
-        onPermissionEdit={onPermissionEdit}
-        onPermissionDelete={onPermissionDelete}
+        onPermissionEdit={canEdit ? onPermissionEdit : undefined}
+        onPermissionDelete={canDelete ? onPermissionDelete : undefined}
         sort={sort}
         onSort={onSort}
       />

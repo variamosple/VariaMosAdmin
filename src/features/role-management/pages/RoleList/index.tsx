@@ -4,6 +4,7 @@ import { Button, Container } from "react-bootstrap";
 import { RoleFormModal } from "@/features/role-management/components/RoleFormModal";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { SearchForm } from "@/shared/components/SearchForm";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { RoleList } from "../../components/RoleList";
 import { useRoleList } from "../../hooks/useRoleList";
@@ -40,6 +41,8 @@ const RoleListPageComponent: FC = () => {
     onSort,
     listState,
   } = useRoleList();
+  // The server refuses these actions without the right: not offered (FEB-04)
+  const can = useCan();
 
   return (
     <Container fluid="sm" className="my-2">
@@ -47,7 +50,9 @@ const RoleListPageComponent: FC = () => {
         <h1 className="mb-0">Roles list</h1>
 
         <div>
-          <Button onClick={() => setShowCreate(true)}>Create role</Button>
+          {can("roles::create") && (
+            <Button onClick={() => setShowCreate(true)}>Create role</Button>
+          )}
         </div>
       </div>
       <hr />
@@ -88,8 +93,8 @@ const RoleListPageComponent: FC = () => {
         onPageChange={onPageChange}
         sort={sort}
         onSort={onSort}
-        onRoleEdit={onRoleEdit}
-        onRoleDelete={onRoleDelete}
+        onRoleEdit={can("roles::update") ? onRoleEdit : undefined}
+        onRoleDelete={can("roles::delete") ? onRoleDelete : undefined}
       />
 
       <ConfirmationModal

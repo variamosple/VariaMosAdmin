@@ -10,6 +10,11 @@ import { RoleListPage } from "./index";
 const mockNavigate = vi.fn();
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: ["roles::create", "roles::update", "roles::delete"] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = require("react") as typeof import("react");
   const { useState, useCallback } = React;
@@ -19,6 +24,9 @@ vi.mock("@variamosple/variamos-components", async () => {
       await import("@/shared/tests/mocks/variamosComponents")
     ).formInput()),
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     useRouter: () => ({
       navigate: mockNavigate,
     }),
@@ -87,6 +95,7 @@ vi.mock("@variamosple/variamos-components", async () => {
 
 describe("RoleListPage", () => {
   beforeEach(() => {
+    rights.permissions = ["roles::create", "roles::update", "roles::delete"];
     vi.clearAllMocks();
   });
 
@@ -224,5 +233,19 @@ describe("RoleListPage", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(SYSTEM_ERROR_MESSAGE)).toHaveLength(1);
     consoleSpy.mockRestore();
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["roles::query"];
+    renderPage(<RoleListPage />);
+
+    expect(await screen.findByText("Admin")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create role" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Edit role")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete role")).not.toBeInTheDocument();
+    expect(screen.getAllByTitle("See role details").length).toBeGreaterThan(0);
   });
 });

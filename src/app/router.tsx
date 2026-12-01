@@ -185,8 +185,10 @@ export const ROUTES: RouteObject[] = [
                 element: (
                   <ProtectedRoute
                     notAuthorizedPath={NOT_AUTHORIZED_PATH}
-                    allowedPermissions={["users::update"]}
+                    allowedPermissions={["users::query"]}
                   >
+                    {/* Read with users::query, as the server serves it;
+                        its actions follow their own rights (FEB-04) */}
                     <UserDetailsPage />
                   </ProtectedRoute>
                 ),
@@ -217,8 +219,10 @@ export const ROUTES: RouteObject[] = [
                 element: (
                   <ProtectedRoute
                     notAuthorizedPath={NOT_AUTHORIZED_PATH}
-                    allowedPermissions={["roles::update"]}
+                    allowedPermissions={["roles::query"]}
                   >
+                    {/* Read with roles::query, as the server serves it;
+                        its actions follow roles::update (FEB-04) */}
                     <RoleDetailsPage />
                   </ProtectedRoute>
                 ),

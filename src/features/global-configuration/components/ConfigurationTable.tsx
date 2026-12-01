@@ -139,7 +139,8 @@ const SwitchValue: FC<RowProps & { isLocked: boolean }> = ({
       type="switch"
       id={`toggle-${config.key}`}
       checked={Boolean(config.value)}
-      disabled={isLocked || context.isUpdating}
+      // Read only without configurations::update, which saves it (FEB-04)
+      disabled={isLocked || !context.canUpdate || context.isUpdating}
       onChange={(e) => context.setLocalValue(config.key, e.target.checked)}
       aria-label={`Toggle setting ${config.key}`}
     />
@@ -211,14 +212,17 @@ const ActionsCell: FC<RowProps & { isLocked: boolean }> = (props) => {
         <LockedAction config={config} />
       ) : (
         <div className="d-flex justify-content-center gap-1">
-          <IconButton
-            size="sm"
-            variant="primary"
-            disabled={context.isUpdating}
-            onClick={() => context.onEdit(config)}
-            label="Edit setting"
-            icon={<PencilFill />}
-          />
+          {/* Saved with configurations::update only (FEB-04) */}
+          {context.canUpdate ? (
+            <IconButton
+              size="sm"
+              variant="primary"
+              disabled={context.isUpdating}
+              onClick={() => context.onEdit(config)}
+              label="Edit setting"
+              icon={<PencilFill />}
+            />
+          ) : null}
           {canSchedule ? (
             <IconButton
               size="sm"

@@ -20,12 +20,13 @@ import { UserRoleFilter } from "@/features/user-management/domain/Entity/UserRol
 import { DateTime } from "@/shared/components/DateTime";
 import { IconButton } from "@/shared/components/IconButton";
 
+/** An action left out is not offered: the account has no right to it (FEB-04). */
 export interface UserRowProps {
   user: User;
-  onUserResetLink: (user: User) => void;
-  onUserDisable: (user: User) => void;
-  onUserEnable: (user: User) => void;
-  onUserDelete: (user: User) => void;
+  onUserResetLink?: (user: User) => void;
+  onUserDisable?: (user: User) => void;
+  onUserEnable?: (user: User) => void;
+  onUserDelete?: (user: User) => void;
 }
 
 export const UserRowComponent: FC<UserRowProps> = ({
@@ -102,7 +103,7 @@ export const UserRowComponent: FC<UserRowProps> = ({
               icon={<Search />}
             />
 
-            {user.isEnabled && !user.isDeleted && (
+            {onUserResetLink && user.isEnabled && !user.isDeleted && (
               <IconButton
                 variant="secondary"
                 onClick={() => onUserResetLink(user)}
@@ -111,7 +112,7 @@ export const UserRowComponent: FC<UserRowProps> = ({
               />
             )}
 
-            {user.isEnabled && !user.isDeleted && (
+            {onUserDisable && user.isEnabled && !user.isDeleted && (
               <IconButton
                 variant="warning"
                 onClick={() => onUserDisable(user)}
@@ -120,7 +121,7 @@ export const UserRowComponent: FC<UserRowProps> = ({
               />
             )}
 
-            {!user.isEnabled && !user.isDeleted && (
+            {onUserEnable && !user.isEnabled && !user.isDeleted && (
               <IconButton
                 variant="success"
                 onClick={() => onUserEnable(user)}
@@ -129,7 +130,7 @@ export const UserRowComponent: FC<UserRowProps> = ({
               />
             )}
 
-            {!user.isDeleted && (
+            {onUserDelete && !user.isDeleted && (
               <IconButton
                 variant="danger"
                 onClick={() => onUserDelete(user)}

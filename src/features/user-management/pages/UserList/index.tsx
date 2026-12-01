@@ -3,6 +3,7 @@ import type { FC } from "react";
 import { Container } from "react-bootstrap";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { SearchForm } from "@/shared/components/SearchForm";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { UserList } from "../../components/UserList";
 import { RecoveryLinkModal } from "../../components/UserList/RecoveryLinkModal";
@@ -12,6 +13,10 @@ const UserListPageComponent: FC = () => {
   usePageTitle("Users");
   const list = useUserList();
   const { selectedUser } = list;
+  // The server refuses these actions without the right: not offered (FEB-04)
+  const can = useCan();
+  const canUpdate = can("users::update");
+  const canDelete = can("users::delete");
 
   return (
     <Container fluid="sm" className="my-2">
@@ -36,10 +41,10 @@ const UserListPageComponent: FC = () => {
         onPageChange={list.onPageChange}
         sort={list.sort}
         onSort={list.onSort}
-        onUserResetLink={list.onUserResetLink}
-        onUserDisable={list.onUserDisable}
-        onUserEnable={list.onUserEnable}
-        onUserDelete={list.onUserDelete}
+        onUserResetLink={canUpdate ? list.onUserResetLink : undefined}
+        onUserDisable={canUpdate ? list.onUserDisable : undefined}
+        onUserEnable={canUpdate ? list.onUserEnable : undefined}
+        onUserDelete={canDelete ? list.onUserDelete : undefined}
       />
 
       <RecoveryLinkModal

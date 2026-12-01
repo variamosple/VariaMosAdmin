@@ -11,7 +11,9 @@ import type { Configuration } from "../domain/Entity/Configuration";
 import type { ScheduledChange } from "../domain/Entity/ScheduledChange";
 import { ConfigurationListPage } from "./ConfigurationListPage";
 
-const session = { user: { id: "admin-1", permissions: [] as string[] } };
+// Allowed to change settings unless a test says otherwise (FEB-04)
+const ALLOWED = ["configurations::update"];
+const session = { user: { id: "admin-1", permissions: ALLOWED } };
 
 vi.mock("@variamosple/variamos-components", async () =>
   (await import("@/shared/tests/mocks/variamosComponents")).variamosComponents({
@@ -66,7 +68,7 @@ describe("ConfigurationListPage (UX-14)", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    session.user.permissions = [];
+    session.user.permissions = ALLOWED;
   });
 
   const renderPage = async () => {
@@ -140,6 +142,26 @@ describe("ConfigurationListPage (UX-14)", () => {
         name: "This setting is locked until a second-factor check is available",
       }),
     ).toBeDisabled();
+  });
+
+  it("offers to edit a setting to an account that may change it", async () => {
+    await renderPage();
+
+    expect(
+      screen.getByLabelText("Toggle setting general.show_banner"),
+    ).toBeEnabled();
+    expect(screen.getAllByTitle("Edit setting").length).toBeGreaterThan(0);
+  });
+
+  // FEB-04: a setting is saved with configurations::update only
+  it("shows the settings without any change to an account that may only read", async () => {
+    session.user.permissions = [];
+    await renderPage();
+
+    expect(
+      screen.getByLabelText("Toggle setting general.show_banner"),
+    ).toBeDisabled();
+    expect(screen.queryByTitle("Edit setting")).not.toBeInTheDocument();
   });
 
   it("saves without a dialog", async () => {
@@ -260,7 +282,10 @@ describe("ConfigurationListPage (UX-14)", () => {
     };
 
     it("offers the suggested text after the save, and sends nothing on refusal", async () => {
-      session.user.permissions = ["admin::notifications::dispatch"];
+      session.user.permissions = [
+        "configurations::update",
+        "admin::notifications::dispatch",
+      ];
       announced();
       const dispatch = vi.spyOn(
         NotificationsAdminRepository,
@@ -338,6 +363,7 @@ describe("ConfigurationListPage (UX-14)", () => {
     });
 
     it("schedules only a setting users notice, for someone who may change it", async () => {
+      session.user.permissions = [];
       await renderPage();
       expect(
         screen.queryByRole("button", { name: "Schedule a change" }),

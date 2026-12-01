@@ -11,9 +11,9 @@ import { MicroServiceRowComponent } from "./MicroserviceRow";
 export interface MicroServiceListParameters extends PaginationControlsProps {
   items: MicroService[];
   state?: ListState;
-  onMicroServiceStart: (microservice: MicroService) => void;
-  onMicroServiceRestart: (microservice: MicroService) => void;
-  onMicroServiceStop: (microservice: MicroService) => void;
+  onMicroServiceStart?: (microservice: MicroService) => void;
+  onMicroServiceRestart?: (microservice: MicroService) => void;
+  onMicroServiceStop?: (microservice: MicroService) => void;
   onMicroServiceConfigure?: (microservice: MicroService) => void;
   onMicroServiceAnnounce?: (microservice: MicroService) => void;
   // Actions under way, by service key
