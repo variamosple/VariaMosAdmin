@@ -13,10 +13,18 @@ interface GoogleLoginProps {
   text?: "signin_with" | "signup_with";
 }
 
+/**
+ * The Google sign-in button. Without a client id, Google sign-in is off (the
+ * development kit): nothing is drawn and the script of Google is not loaded
+ * (FRS-12).
+ */
 export const GoogleLogin: FC<GoogleLoginProps> = ({ text = "signin_with" }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const isOn = Boolean(AppConfig.GOOGLE.CLIENT_ID);
 
   useEffect(() => {
+    if (!isOn) return;
+
     const initializeGoogleSignIn = () => {
       const google = window.google;
       if (!google) return;
@@ -47,18 +55,15 @@ export const GoogleLogin: FC<GoogleLoginProps> = ({ text = "signin_with" }) => {
       initializeGoogleSignIn();
       return;
     }
-    // The Google script is added by the first page that shows the button;
-    // wait for it while the button is shown, and stop when leaving the page,
-    // or it would check forever when the script never loads (blocked, offline)
-    loadGoogleSignInScript();
-    const intervalId = setInterval(() => {
-      if (window.google?.accounts?.id) {
-        initializeGoogleSignIn();
-        clearInterval(intervalId);
-      }
-    }, 100);
-    return () => clearInterval(intervalId);
-  }, [text]);
+    // The Google script is added by the first page that shows the button:
+    // the button is drawn when it has loaded, if the page is still shown. A
+    // script that never loads (blocked, offline) leaves nothing running
+    const script = loadGoogleSignInScript();
+    script.addEventListener("load", initializeGoogleSignIn);
+    return () => script.removeEventListener("load", initializeGoogleSignIn);
+  }, [text, isOn]);
+
+  if (!isOn) return null;
   return (
     <div
       ref={containerRef}

@@ -1,13 +1,83 @@
-import { type FC, useEffect, useState } from "react";
+import type { ResponseModel } from "@variamosple/variamos-components";
+import { type FC, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ErrorCodes, isErrorCode } from "@/shared/api/errorCodes";
+import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
+import { LoadProblem } from "@/shared/components/LoadProblem";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import {
   resetPassword,
   verifyPasswordResetToken,
 } from "../../api/AuthRepository";
 import { ResetPasswordForm } from "../../components/ResetPasswordForm";
+
+// How long the success stays shown before the sign-in page
+const BACK_TO_SIGN_IN_MS = 3000;
+
+/** What the check of the link gave: still checking, refused, valid, or no answer. */
+type LinkCheck =
+  | { state: "checking" }
+  | { state: "refused" }
+  | { state: "valid" }
+  | { state: "failed"; message: string };
+
+/**
+ * Whether the admin refused the link itself (unknown, expired or used),
+ * as opposed to a failure to check it: network, restart, too many requests.
+ */
+const isRefusedLink = ({ errorCode }: ResponseModel<void>) =>
+  isErrorCode(errorCode, ErrorCodes.INVALID_INPUT) ||
+  isErrorCode(errorCode, ErrorCodes.ENTITY_NOT_FOUND) ||
+  errorCode === 400 ||
+  errorCode === 404;
+
+const linkCheckOf = (response: ResponseModel<void>): LinkCheck => {
+  if (!response.errorCode) return { state: "valid" };
+  if (isRefusedLink(response)) return { state: "refused" };
+  return {
+    state: "failed",
+    message: response.message || SYSTEM_ERROR_MESSAGE,
+  };
+};
+
+/**
+ * Checks the reset link, again on "Retry" (FRS-05). A failure to check is
+ * not a dead link: it says so, and the link can be checked again.
+ */
+const useLinkCheck = (token: string | null) => {
+  const [check, setCheck] = useState<LinkCheck>({ state: "checking" });
+  // The last check asked: an answer for a page left, or for a check
+  // replaced by "Retry", is dropped
+  const latestRef = useRef(0);
+
+  const runCheck = useCallback(() => {
+    latestRef.current += 1;
+    const request = latestRef.current;
+    if (!token) {
+      setCheck({ state: "refused" });
+      return;
+    }
+    setCheck({ state: "checking" });
+    void verifyPasswordResetToken(token)
+      .then(linkCheckOf)
+      .catch(
+        (): LinkCheck => ({ state: "failed", message: SYSTEM_ERROR_MESSAGE }),
+      )
+      .then((result) => {
+        if (request === latestRef.current) setCheck(result);
+      });
+  }, [token]);
+
+  useEffect(() => {
+    runCheck();
+    return () => {
+      latestRef.current += 1;
+    };
+  }, [runCheck]);
+
+  return { check, retry: runCheck };
+};
 
 export const ResetPasswordPage: FC = () => {
   usePageTitle("Reset password");
@@ -16,34 +86,11 @@ export const ResetPasswordPage: FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  const { check, retry } = useLinkCheck(token);
 
-  const [isVerifyingToken, setIsVerifyingToken] = useState<boolean>(true);
-  const [isTokenValid, setIsTokenValid] = useState<boolean>(false);
-
-  useEffect(() => {
-    const verifyToken = async () => {
-      if (!token) {
-        setIsTokenValid(false);
-        setIsVerifyingToken(false);
-        return;
-      }
-
-      try {
-        const response = await verifyPasswordResetToken(token);
-        if (response.errorCode) {
-          setIsTokenValid(false);
-        } else {
-          setIsTokenValid(true);
-        }
-      } catch {
-        setIsTokenValid(false);
-      } finally {
-        setIsVerifyingToken(false);
-      }
-    };
-
-    void verifyToken();
-  }, [token]);
+  // The way back to sign in after a success, dropped when leaving the page
+  const backToSignInRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(backToSignInRef.current), []);
 
   const navigate = useNavigate();
 
@@ -68,9 +115,9 @@ export const ResetPasswordPage: FC = () => {
         );
       } else {
         setMessage("Your password has been reset successfully !");
-        setTimeout(() => {
+        backToSignInRef.current = setTimeout(() => {
           void navigate("/login");
-        }, 3000);
+        }, BACK_TO_SIGN_IN_MS);
       }
     } catch {
       setError("Error modifying password. Please try again.");
@@ -79,11 +126,10 @@ export const ResetPasswordPage: FC = () => {
     }
   };
 
-  // Checking the link, a refused link, the password changed, or the form
-  let view: "checking" | "invalid" | "done" | "form" = "form";
-  if (isVerifyingToken) view = "checking";
-  else if (!isTokenValid) view = "invalid";
-  else if (message) view = "done";
+  // Checking the link, a refused link, a failed check, the password changed,
+  // or the form
+  let view: LinkCheck["state"] | "done" | "form" = check.state;
+  if (check.state === "valid") view = message ? "done" : "form";
 
   return (
     <div
@@ -111,7 +157,16 @@ export const ResetPasswordPage: FC = () => {
           </p>
         </div>
       )}
-      {view === "invalid" && (
+      {check.state === "failed" && (
+        <div className="w-100 small">
+          <LoadProblem
+            problem={{ message: check.message }}
+            item="link"
+            onRetry={retry}
+          />
+        </div>
+      )}
+      {view === "refused" && (
         <div className="w-100 text-center">
           <Alert variant="danger" className="w-100 small mb-3">
             This password reset link is invalid, has expired, or has already

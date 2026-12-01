@@ -139,6 +139,99 @@ describe("LoginPage Page Component", () => {
     expect(sent).toHaveLength(1);
   });
 
+  describe("a session already open on arrival (FRS-02, FRS-03)", () => {
+    const fullAccount = { id: "u1", permissions: ["my-account::update"] };
+    const session = (user: object | null, isLoading = false) =>
+      (useSession as import("vitest").Mock).mockReturnValue({
+        signIn: mockSignIn,
+        verifySecondFactor: mockVerifySecondFactor,
+        signInAsGuest: mockSignInAsGuest,
+        user,
+        isLoading,
+      });
+
+    it("sends a full account to the home page", () => {
+      session(fullAccount);
+      renderLoginPage();
+
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith(AppConfig.HOME_PAGE);
+    });
+
+    it("waits for the first check of the session before deciding", () => {
+      session(null, true);
+      const { rerender } = renderLoginPage();
+      expect(mockNavigate).not.toHaveBeenCalled();
+
+      session(fullAccount);
+      rerender(
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>,
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(AppConfig.HOME_PAGE);
+    });
+
+    it("lets a guest stay to sign in with an account", () => {
+      session({ id: "guest", permissions: ["projects::query"] });
+      renderLoginPage();
+
+      expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    // FRS-03: the sign-in made here leaves once, to the page asked for, even
+    // when the country takes longer than the old 300 ms of the layout
+    it("leaves once, to the page asked for, after a sign-in made here", async () => {
+      server.use(
+        http.put(apiTarget("/auth/my-account/default-country"), async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 500);
+          });
+          return HttpResponse.json({ data: { saved: true } });
+        }),
+      );
+      session(null);
+      const { rerender } = renderLoginPage();
+      mockSignIn.mockImplementationOnce(() => {
+        // The library opens the session before the answer comes back
+        session(fullAccount);
+        rerender(
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>,
+        );
+        return Promise.resolve({
+          errorCode: null,
+          data: { redirect: "https://variamos.example/#/users?page=2" },
+        });
+      });
+
+      await userEvent.setup().click(screen.getByTestId("mock-login-form"));
+
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith(
+          "https://variamos.example/#/users?page=2",
+        ),
+      );
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets the end of a Google sign-in leave by its own way", async () => {
+      const load = vi.spyOn(pageLoader, "load").mockImplementation(() => {});
+      mockQueryParams.set("signed-in", "google");
+      session(fullAccount);
+
+      renderLoginPage();
+
+      await waitFor(() => {
+        expect(load).toHaveBeenCalledWith(AppConfig.HOME_PAGE);
+      });
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+  });
+
   describe("back from a Google sign-in of an account without a country (EV-90)", () => {
     beforeEach(() => {
       mockQueryParams.set("signed-in", "google");
@@ -270,6 +363,33 @@ describe("LoginPage Page Component", () => {
     await waitFor(() => {
       expect(redirectUrlCalledWith).toBe("/my-target");
     });
+  });
+
+  // FRS-08: read once, a link encoded once keeps its own query
+  it("keeps a page to go back to that was encoded once", async () => {
+    let registered: string | null = null;
+    server.use(
+      http.post(apiTarget("/auth/redirects"), async ({ request }) => {
+        registered = ((await request.json()) as { url: string }).url;
+        return HttpResponse.json({ errorCode: null });
+      }),
+    );
+
+    mockQueryParams.set("redirectTo", "https://h.example/app/?q=a%26b%3Dc");
+    renderLoginPage();
+
+    await waitFor(() => {
+      expect(registered).toBe("https://h.example/app/?q=a%26b%3Dc");
+    });
+  });
+
+  // FRS-08: a lone "%" used to replace the page by "Something went wrong"
+  it("still shows the page when redirectTo cannot be decoded", () => {
+    mockQueryParams.set("redirectTo", "%");
+
+    renderLoginPage();
+
+    expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
   });
 
   it("does not keep a script address as the page to go back to", async () => {
@@ -433,6 +553,24 @@ describe("LoginPage Page Component", () => {
         ),
       ).toBeInTheDocument();
     });
+
+    // FRS-14: the address cannot make the page promise any duration
+    it.each(["1000000000", "0.5", "-3", "x"])(
+      "offers no trusted browser for %s days read in the address",
+      (days) => {
+        mockQueryParams.set("mfa", "required");
+        mockQueryParams.set("trustedDeviceDays", days);
+
+        renderLoginPage();
+
+        expect(
+          screen.getByLabelText("Authentication code"),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByLabelText(/Don't ask for a code on this browser/),
+        ).not.toBeInTheDocument();
+      },
+    );
 
     it("sends the choice not to be asked again on this browser", async () => {
       let body: { code: string; rememberDevice: boolean } | undefined;

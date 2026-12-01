@@ -1,30 +1,18 @@
-import {
-  DEFAULT_MAIN_CONTENT_ID,
-  useRouter,
-  useSession,
-} from "@variamosple/variamos-components";
-import { type FC, type ReactNode, useEffect } from "react";
+import { DEFAULT_MAIN_CONTENT_ID } from "@variamosple/variamos-components";
+import type { FC, ReactNode } from "react";
 import { Col, Container, Row } from "react-bootstrap";
-import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { About } from "../components/About";
 
 export interface SignInLayoutProps {
   children: ReactNode;
 }
 
+/**
+ * The frame of the pages before sign-in. It sends no one away: a reset link
+ * opens with a session too (FRS-02), and the sign-in and sign-up pages decide
+ * themselves when to leave (useLeaveWhenSignedIn, FRS-03).
+ */
 export const SignInLayout: FC<SignInLayoutProps> = ({ children }) => {
-  const { isAuthenticated } = useSession();
-  const { navigate } = useRouter();
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const timeout = setTimeout(() => navigate(AppConfig.HOME_PAGE), 300);
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [isAuthenticated, navigate]);
-
   // The same landmark as the pages after sign-in, without a header
   return (
     <main id={DEFAULT_MAIN_CONTENT_ID} tabIndex={-1} className="h-100">

@@ -61,13 +61,16 @@ type Step =
   | { name: "codes"; recoveryCodes: string[] }
   | { name: "disable" };
 
-/** Saves the recovery codes as a text file. */
 // The button that confirms the step: the password, the scan, or turning off
 const submitLabelOf = (step: Step["name"]) => {
   if (step === "password") return "Continue";
   return step === "scan" ? "Turn on" : "Turn off";
 };
 
+// How long the address of the recovery codes file stays valid after the click
+const RECOVERY_FILE_KEPT_MS = 10_000;
+
+/** Saves the recovery codes as a text file. */
 const downloadCodes = (codes: string[]) => {
   const blob = new Blob(
     [`VariaMos recovery codes (each one works once)\n\n${codes.join("\n")}\n`],
@@ -76,8 +79,15 @@ const downloadCodes = (codes: string[]) => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "variamos-recovery-codes.txt";
+  // Some browsers start the download after the click returns: the address
+  // stays valid a while, or the file may never be written (FRS-17)
+  link.hidden = true;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+    link.remove();
+  }, RECOVERY_FILE_KEPT_MS);
 };
 
 // The two-factor state of the account, read again after each change

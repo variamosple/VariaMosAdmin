@@ -88,22 +88,85 @@ describe("ResetPasswordPage Component", () => {
     expect(verifyTokenCalledWith).toBe("invalid-token");
   });
 
-  it("shows invalid token message if token verification throws error", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  // FRS-05: a check that throws says nothing about the link
+  it("offers to check again when the verification throws", async () => {
     const verifySpy = vi
       .spyOn(AuthRepository, "verifyPasswordResetToken")
       .mockRejectedValue(new Error("Token validation failed"));
 
     mockSearchParams.set("token", "error-token");
 
-    render(<ResetPasswordPage />);
+    try {
+      render(<ResetPasswordPage />);
 
-    await screen.findByText(/This password reset link is invalid/i);
-    expect(verifySpy).toHaveBeenCalledWith("error-token");
-
-    consoleSpy.mockRestore();
-    verifySpy.mockRestore();
+      await screen.findByRole("button", { name: "Retry" });
+      expect(verifySpy).toHaveBeenCalledWith("error-token");
+      expect(
+        screen.queryByText(/This password reset link is invalid/i),
+      ).not.toBeInTheDocument();
+    } finally {
+      verifySpy.mockRestore();
+    }
   });
+
+  // FRS-05: a restart or a lost network is not a dead link
+  it.each([
+    ["a server error", 500],
+    ["too many requests", 429],
+    ["no answer", 503],
+  ])(
+    "offers Retry, not a dead link, on %s, and shows the form after it",
+    async (_case, status) => {
+      let calls = 0;
+      server.use(
+        http.post(apiTarget("/auth/verify-token"), () => {
+          calls += 1;
+          return calls === 1
+            ? new HttpResponse(null, { status })
+            : HttpResponse.json({ errorCode: null });
+        }),
+      );
+      mockSearchParams.set("token", "valid-token");
+
+      render(<ResetPasswordPage />);
+
+      const retry = await screen.findByRole("button", { name: "Retry" });
+      expect(
+        screen.queryByText(/This password reset link is invalid/i),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Request a new link")).not.toBeInTheDocument();
+
+      await userEvent.click(retry);
+
+      await screen.findByTestId("mock-reset-form");
+      expect(calls).toBe(2);
+    },
+  );
+
+  it.each([
+    ["INVALID_INPUT", 400],
+    ["ENTITY_NOT_FOUND", 404],
+  ])(
+    "still calls the link dead when the admin refuses it (%s)",
+    async (errorCode, status) => {
+      server.use(
+        http.post(apiTarget("/auth/verify-token"), () =>
+          HttpResponse.json(
+            { errorCode, message: "Invalid token." },
+            { status },
+          ),
+        ),
+      );
+      mockSearchParams.set("token", "used-token");
+
+      render(<ResetPasswordPage />);
+
+      await screen.findByText(/This password reset link is invalid/i);
+      expect(
+        screen.queryByRole("button", { name: "Retry" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("renders form when token is successfully verified", async () => {
     server.use(
@@ -162,6 +225,33 @@ describe("ResetPasswordPage Component", () => {
     // Fast-forward 3 seconds for the navigate redirection timer
     vi.advanceTimersByTime(3000);
     expect(mockNavigate).toHaveBeenCalledWith("/login");
+  });
+
+  // FRS-05: a page left within the 3 seconds does not pull back to sign in
+  it("drops the way back to sign in when the page is left", async () => {
+    server.use(
+      http.post(apiTarget("/auth/verify-token"), () =>
+        HttpResponse.json({ errorCode: null }),
+      ),
+      http.post(apiTarget("/auth/reset-password"), () =>
+        HttpResponse.json({ errorCode: null }),
+      ),
+    );
+    mockSearchParams.set("token", "valid-token");
+
+    const { unmount } = render(<ResetPasswordPage />);
+    await screen.findByTestId("mock-reset-form");
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      delay: null,
+    });
+    await user.click(screen.getByTestId("mock-reset-form"));
+    await screen.findByText(/Your password has been reset successfully/i);
+
+    unmount();
+    vi.advanceTimersByTime(3000);
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("decides from the code, not from the text of the message", async () => {
