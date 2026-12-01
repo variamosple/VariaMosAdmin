@@ -1,6 +1,7 @@
 import { useSession } from "@variamosple/variamos-components";
 import { type FC, useEffect } from "react";
 import { offerDefaultCountry } from "../../api/AuthRepository";
+import { isFullAccount } from "../../domain/AccountKind";
 
 // Accounts already offered a country since the page was loaded
 const offered = new Set<string>();
@@ -17,7 +18,7 @@ export const resetOfferedCountries = () => offered.clear();
 export const DefaultCountry: FC = () => {
   const { user } = useSession();
   const userId = user?.id;
-  const allowed = Boolean(user?.permissions?.includes("my-account::update"));
+  const allowed = isFullAccount(user);
 
   useEffect(() => {
     if (!userId || !allowed || offered.has(userId)) return;

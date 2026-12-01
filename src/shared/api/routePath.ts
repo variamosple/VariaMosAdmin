@@ -7,10 +7,13 @@ const PUBLIC_PATHS = new Set([
   "/sign-up",
 ]);
 
-/** The path of the hash route, without its query: "#/login?x=1" gives "/login". */
+/**
+ * The path of the hash route, without its query nor a final slash, as the
+ * router matches it: "#/login?x=1" and "#/login/" give "/login" (FRS-10).
+ */
 const currentRoutePath = () => {
   const [path = ""] = window.location.hash.replace(/^#/, "").split("?");
-  return path;
+  return path.replace(/(.)\/+$/, "$1");
 };
 
 /** Whether the page shown is one a signed-out visitor may stay on. */

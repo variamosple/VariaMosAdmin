@@ -6,9 +6,11 @@ import type { UserRegistration } from "@/features/user-management/domain/Entity/
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { GoogleLogin } from "../components/GoogleLogin";
 import { SignUpForm } from "../components/SignUpForm";
+import { useLeaveWhenSignedIn } from "../hooks/useLeaveWhenSignedIn";
 
 export const SignUpPage: FC = () => {
   usePageTitle("Sign up");
+  useLeaveWhenSignedIn();
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [signedUp, setSignedUp] = useState(false);
   const { signUp } = useSession();

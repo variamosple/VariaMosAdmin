@@ -14,7 +14,9 @@ import {
 import { GoogleLogin } from "../../components/GoogleLogin";
 import { LoginForm } from "../../components/LoginForm";
 import { MfaCodeForm } from "../../components/MfaCodeForm";
-import { safeRedirectOf } from "../../domain/Redirect";
+import { trustedDeviceDaysOf } from "../../domain/Mfa";
+import { redirectToOf, safeRedirectOf } from "../../domain/Redirect";
+import { useLeaveWhenSignedIn } from "../../hooks/useLeaveWhenSignedIn";
 
 // The sign-in steps: password, second factor, or guest
 const useSignInSteps = () => {
@@ -25,6 +27,9 @@ const useSignInSteps = () => {
   const { signIn, verifySecondFactor, signInAsGuest, isLoading } = useSession();
   // Back from a Google sign-in, only to be offered the country (EV-90)
   const isEndingGoogleSignIn = queryParams.get("signed-in") === "google";
+  // Already signed in on arrival: home. A sign-in made here leaves by leave(),
+  // and the end of a Google sign-in by its own way out (FRS-03)
+  useLeaveWhenSignedIn(!isEndingGoogleSignIn);
 
   // Before leaving: the next page may be another application (EV-90)
   const leave = (redirect?: string) =>
@@ -92,14 +97,14 @@ const useSignInSteps = () => {
 
     // Google sign-in of an account with a second factor
     if (queryParams.get("mfa") === "required") {
-      setTrustedDeviceDays(Number(queryParams.get("trustedDeviceDays")) || 0);
+      setTrustedDeviceDays(
+        trustedDeviceDaysOf(queryParams.get("trustedDeviceDays")),
+      );
       setIsMfaStep(true);
     }
 
     // Only a web address is kept as the page to go back to
-    const redirectTo = safeRedirectOf(
-      decodeURIComponent(queryParams.get("redirectTo") || ""),
-    );
+    const redirectTo = redirectToOf(queryParams.get("redirectTo"));
     if (redirectTo) {
       void registerRedirect(redirectTo).then();
     }

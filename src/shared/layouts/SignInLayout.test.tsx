@@ -1,6 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
 import { useRouter, useSession } from "@variamosple/variamos-components";
-import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { SignInLayout } from "./SignInLayout";
 
 // Mock @variamosple/variamos-components completely to avoid ESM import errors
@@ -73,25 +72,22 @@ describe("SignInLayout", () => {
     expect(main).toContainElement(screen.getByTestId("about-component"));
   });
 
-  it("schedules redirect to Home page and cleans up timeout on unmount if authenticated", () => {
+  // FRS-02: a reset link opens with a session too; the pages decide
+  it("sends no one away, even with a session open", () => {
     (useSession as import("vitest").Mock).mockReturnValue({
       isAuthenticated: true,
     });
 
     render(
       <SignInLayout>
-        <div>Child Element</div>
+        <div data-testid="test-child">Child Element</div>
       </SignInLayout>,
     );
-
-    // Timeout is 300ms, shouldn't have fired immediately
-    expect(mockNavigate).not.toHaveBeenCalled();
-
-    // Fast-forward time
     act(() => {
-      vi.advanceTimersByTime(300);
+      vi.advanceTimersByTime(1000);
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(AppConfig.HOME_PAGE);
+    expect(screen.getByTestId("test-child")).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

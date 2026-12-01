@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { useSession } from "@variamosple/variamos-components";
+import { useRouter, useSession } from "@variamosple/variamos-components";
 import { MemoryRouter } from "react-router-dom";
+import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { SignUpPage } from "./SignUpPage";
 
 // Mock Subcomponents
@@ -30,12 +31,53 @@ vi.mock("../components/GoogleLogin", async () => ({
 
 describe("SignUpPage Page Component", () => {
   const mockSignUp = vi.fn();
+  const mockNavigate = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     (useSession as import("vitest").Mock).mockReturnValue({
       signUp: mockSignUp,
+      user: null,
+      isLoading: false,
     });
+    (useRouter as import("vitest").Mock).mockReturnValue({
+      navigate: mockNavigate,
+    });
+  });
+
+  // FRS-02: an account already signed in has nothing to sign up for
+  it("sends an account already signed in to the home page", () => {
+    (useSession as import("vitest").Mock).mockReturnValue({
+      signUp: mockSignUp,
+      user: { id: "u1", permissions: ["my-account::update"] },
+      isLoading: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <SignUpPage />
+      </MemoryRouter>,
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(AppConfig.HOME_PAGE);
+  });
+
+  // FRS-02: a guest may come here to make an account
+  it("lets a guest stay to sign up", () => {
+    (useSession as import("vitest").Mock).mockReturnValue({
+      signUp: mockSignUp,
+      user: { id: "guest", permissions: ["projects::query"] },
+      isLoading: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <SignUpPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("mock-signup-form")).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("renders SignUpPage components correctly", () => {

@@ -1,6 +1,12 @@
 // A base32 test secret
 // cspell:ignore JBSWY DPEHPK
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { HttpResponse, http } from "msw";
@@ -100,6 +106,61 @@ describe("TwoFactorCard", () => {
     expect(await screen.findByText("On")).toBeInTheDocument();
     expect(screen.getByText(/10 recovery code\(s\) left/)).toBeInTheDocument();
     expect(bodies).toEqual([{ password: "Right-pass-1" }, { code: "123456" }]);
+  });
+
+  // FRS-17: the file address must outlive the click, or some browsers write
+  // no file
+  it("keeps the file of the recovery codes reachable after the click", async () => {
+    const user = userEvent.setup();
+    mfaServer();
+    const createObjectURL = vi.fn(() => "blob:codes");
+    const revokeObjectURL = vi.fn();
+    // jsdom has no blob addresses: both are put in place for this test
+    const { createObjectURL: created, revokeObjectURL: revoked } = URL;
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    let linkInPage = false;
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        linkInPage = document.body.contains(this);
+      });
+    try {
+      render(<TwoFactorCard />);
+      await user.click(await screen.findByRole("button", { name: "Turn on" }));
+      await user.type(
+        screen.getByLabelText("Confirm your password"),
+        "Right-pass-1",
+      );
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      await user.type(
+        await screen.findByLabelText("Code from the app"),
+        "123456",
+      );
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Turn on",
+        }),
+      );
+      await screen.findByTestId("recovery-codes");
+
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: "Download" }));
+
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(linkInPage).toBe(true);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(10_000);
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:codes");
+      expect(document.querySelector("a[download]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      click.mockRestore();
+      Object.assign(URL, {
+        createObjectURL: created,
+        revokeObjectURL: revoked,
+      });
+    }
   });
 
   it("shows the error of a wrong password and stays on the step", async () => {
