@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { textOrEmpty } from "@/shared/api/schemas";
+import { optionalText, textOrEmpty } from "@/shared/api/schemas";
 import type { Bug, BugAttachment, BugUserRef, RawBugNote } from "../domain/Bug";
 import { BUG_PRIORITIES } from "../domain/BugPriority";
 
@@ -49,6 +49,9 @@ const bugSchema: z.ZodMiniType<Bug> = z.looseObject({
   attachments: z.optional(z.array(attachmentSchema)),
   reporterEmail: z.optional(z.string()),
   assignedAdmins: z.optional(userRefsSchema),
+  originalTitle: optionalText,
+  originalDescription: optionalText,
+  reworded: z.optional(z.boolean()),
 });
 
 export const bugsSchema = z.array(bugSchema);
