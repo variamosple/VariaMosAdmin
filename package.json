@@ -111,7 +111,10 @@
       "uuid": "^14.0.1"
     },
     "@stryker-mutator/core": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.10"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
     }
   },
   "allowScripts": {
