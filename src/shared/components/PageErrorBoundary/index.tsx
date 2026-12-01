@@ -1,6 +1,7 @@
 import { openBugReport } from "@variamosple/variamos-components";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Alert, Button } from "react-bootstrap";
+import { currentRoutePath } from "@/shared/api/routePath";
 
 interface PageErrorBoundaryProps {
   children?: ReactNode;
@@ -16,11 +17,14 @@ interface PageErrorBoundaryState {
   error: Error | null;
 }
 
-/** What the global bug form opens with: the page and its error. */
+/**
+ * What the global bug form opens with: the page and its error. The page is
+ * its route alone: its query may hold a reset token or an address (FRS-09).
+ */
 const pageErrorReport = (error: Error) => ({
   title: "A page stopped because of an error",
   description: [
-    `Page: ${window.location.hash || window.location.pathname}`,
+    `Page: ${window.location.hash ? currentRoutePath() : window.location.pathname}`,
     `Error: ${error.message}`,
     "",
     "What I was doing: ",

@@ -17,6 +17,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { safeRedirectOf } from "@/shared/domain/SafeRedirect";
 
 export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
   children,
@@ -38,7 +39,13 @@ export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
       const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
       const fullBase = window.location.origin + base;
       if (isAbsoluteUrl(url) && !url.startsWith(fullBase)) {
-        window.open(url, options?.target || "_self");
+        // "javascript://x%0a..." passes isAbsoluteUrl: only a web address
+        // leaves the application, whoever asked for it (FRS-23)
+        if (safeRedirectOf(url)) {
+          window.open(url, options?.target || "_self");
+        } else {
+          console.warn("Navigation refused: not a web address");
+        }
         return;
       }
       // An address of this application, in full or from its base path
