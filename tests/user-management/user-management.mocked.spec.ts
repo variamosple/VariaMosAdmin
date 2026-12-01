@@ -219,4 +219,53 @@ test.describe("User Management - Mocked Flows", () => {
       .getByRole("button", { name: "Enable user" })
       .click();
   });
+
+  test("shows no recovery link of one account to the next (FEB-01)", async ({
+    page,
+  }) => {
+    const enabledUsers = [
+      mockUsers[0],
+      { ...mockUsers[1], isEnabled: true, lastLogin: null },
+    ];
+    await page.route("**/v1/users*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: enabledUsers,
+          totalItems: 2,
+          totalPages: 1,
+          currentPage: 1,
+        }),
+      });
+    });
+    const johnLink = "http://localhost:3000/#/reset-password?token=john-token";
+    await page.route("**/v1/users/u1/recovery-link", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { recoveryUrl: johnLink } }),
+      });
+    });
+    await page.reload();
+
+    const dialog = page.getByRole("dialog", { name: "Generate Recovery Link" });
+    const keyOf = (userName: string) =>
+      page
+        .locator("tr", { hasText: userName })
+        .locator('button[title="Generate password reset link"]');
+
+    await keyOf("john_doe").click();
+    await dialog.getByRole("button", { name: "Generate Secure Link" }).click();
+    await expect(dialog.getByRole("textbox")).toHaveValue(johnLink);
+    await dialog.getByText("Close", { exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await keyOf("jane_smith").click();
+    await expect(dialog).toContainText("Jane Smith");
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Generate Secure Link" }),
+    ).toBeVisible();
+  });
 });

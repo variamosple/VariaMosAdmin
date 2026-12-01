@@ -200,6 +200,101 @@ describe("RecoveryLinkModal Component", () => {
     expect(screen.queryByText("Copied to clipboard!")).not.toBeInTheDocument();
   });
 
+  // FEB-01: the window is mounted once for the whole list
+  describe("when it is opened again", () => {
+    const otherUser = {
+      ...mockUser,
+      id: "user-456",
+      user: "alice",
+      name: "Alice Doe",
+      email: "alice@doe.com",
+    };
+    const link = "https://variamos.com/recover?token=xyz";
+
+    it("shows no link of the previous account to the next one", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <RecoveryLinkModal user={mockUser} show={true} onHide={mockOnHide} />,
+      );
+      await user.click(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      );
+      await screen.findByDisplayValue(link);
+
+      await user.click(screen.getByText("Close", { selector: "button" }));
+      expect(mockOnHide).toHaveBeenCalledTimes(1);
+      rerender(
+        <RecoveryLinkModal user={mockUser} show={false} onHide={mockOnHide} />,
+      );
+      rerender(
+        <RecoveryLinkModal user={otherUser} show={true} onHide={mockOnHide} />,
+      );
+
+      expect(screen.getByText("Alice Doe")).toBeInTheDocument();
+      expect(screen.queryByDisplayValue(link)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("forgets the link once closed, even for the same account", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <RecoveryLinkModal user={mockUser} show={true} onHide={mockOnHide} />,
+      );
+      await user.click(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      );
+      await screen.findByDisplayValue(link);
+
+      await user.click(screen.getByText("Close", { selector: "button" }));
+      rerender(
+        <RecoveryLinkModal user={mockUser} show={false} onHide={mockOnHide} />,
+      );
+      rerender(
+        <RecoveryLinkModal user={mockUser} show={true} onHide={mockOnHide} />,
+      );
+
+      expect(screen.queryByDisplayValue(link)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("drops a link that arrives after the window was closed", async () => {
+      delayRecoveryQuery = true;
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <RecoveryLinkModal user={mockUser} show={true} onHide={mockOnHide} />,
+      );
+      await user.click(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      );
+      expect(screen.getByText("Generating link...")).toBeInTheDocument();
+
+      await user.keyboard("{Escape}");
+      expect(mockOnHide).toHaveBeenCalledTimes(1);
+      rerender(
+        <RecoveryLinkModal user={mockUser} show={false} onHide={mockOnHide} />,
+      );
+      rerender(
+        <RecoveryLinkModal user={otherUser} show={true} onHide={mockOnHide} />,
+      );
+      await act(async () => {
+        resolveRecoveryPromise(
+          HttpResponse.json({ data: { recoveryUrl: link } }),
+        );
+      });
+
+      await waitFor(() => expect(recoveryLinkCalled).toBe(1));
+      expect(screen.queryByDisplayValue(link)).not.toBeInTheDocument();
+      expect(screen.queryByText("Generating link...")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /generate secure link/i }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("handles generation error response", async () => {
     const user = userEvent.setup();
     isRecoveryError = true;

@@ -1,10 +1,42 @@
-import { type FC, useId, useState } from "react";
+import { type FC, useId, useRef, useState } from "react";
 import { Button, Form, InputGroup, Modal, Spinner } from "react-bootstrap";
 import { Clipboard, ClipboardCheck } from "react-bootstrap-icons";
 import { generateRecoveryLink } from "@/features/user-management/api/UserRepository";
 import type { User } from "@/features/user-management/domain/Entity/User";
 import { IconButton } from "@/shared/components/IconButton";
 import { useToast } from "@/shared/context/ToastContext";
+
+// A link belongs to the account it was generated for (FEB-01)
+interface GeneratedLink {
+  userId: string;
+  url: string;
+}
+
+type LinkOutcome =
+  | { url: string | undefined }
+  | { error: { title: string; message: string } };
+
+const requestLink = async (userId: string): Promise<LinkOutcome> => {
+  try {
+    const response = await generateRecoveryLink(userId);
+    if (response.errorCode) {
+      return {
+        error: {
+          title: "Generation error",
+          message: response.message || "Failed to generate recovery link",
+        },
+      };
+    }
+    return { url: response.data?.recoveryUrl };
+  } catch (error) {
+    return {
+      error: {
+        title: "Connection error",
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+};
 
 interface RecoveryLinkModalProps {
   user: User | undefined;
@@ -17,36 +49,41 @@ export const RecoveryLinkModal: FC<RecoveryLinkModalProps> = ({
   show,
   onHide,
 }) => {
-  const [loading, setLoading] = useState<boolean>(false);
-  const [recoveryUrl, setRecoveryUrl] = useState<string | null>(null);
+  // The page mounts this window once for the whole list: what it shows
+  // must follow the account it is opened for, and go when it closes
+  const [loadingFor, setLoadingFor] = useState<string | null>(null);
+  const [link, setLink] = useState<GeneratedLink | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  // Answers to a request made before the last close are dropped
+  const requestRef = useRef(0);
   const { pushToast } = useToast();
 
+  const userId = user?.id;
+  const loading = userId !== undefined && loadingFor === userId;
+  const recoveryUrl = link !== null && link.userId === userId ? link.url : null;
+
+  const handleHide = () => {
+    requestRef.current += 1;
+    setLink(null);
+    setLoadingFor(null);
+    setCopied(false);
+    onHide();
+  };
+
   const handleGenerateLink = async () => {
-    if (!user?.id) return;
-    if (loading) return;
+    if (!userId || loading) return;
 
-    setLoading(true);
-    try {
-      const response = await generateRecoveryLink(user.id);
+    requestRef.current += 1;
+    const current = requestRef.current;
+    setLoadingFor(userId);
+    const outcome = await requestLink(userId);
+    if (current !== requestRef.current) return;
 
-      if (response.errorCode) {
-        pushToast({
-          title: "Generation error",
-          message: response.message || "Failed to generate recovery link",
-          variant: "danger",
-        });
-      } else {
-        setRecoveryUrl(response.data?.recoveryUrl ?? null);
-      }
-    } catch (error) {
-      pushToast({
-        title: "Connection error",
-        message: error instanceof Error ? error.message : String(error),
-        variant: "danger",
-      });
-    } finally {
-      setLoading(false);
+    setLoadingFor(null);
+    if ("error" in outcome) {
+      pushToast({ ...outcome.error, variant: "danger" });
+    } else {
+      setLink(outcome.url ? { userId, url: outcome.url } : null);
     }
   };
   const handleCopyToClipboard = async () => {
@@ -74,7 +111,7 @@ export const RecoveryLinkModal: FC<RecoveryLinkModalProps> = ({
   const titleId = useId();
 
   return (
-    <Modal aria-labelledby={titleId} show={show} onHide={onHide} centered>
+    <Modal aria-labelledby={titleId} show={show} onHide={handleHide} centered>
       <Modal.Header closeButton>
         <Modal.Title id={titleId}>Generate Recovery Link</Modal.Title>
       </Modal.Header>
@@ -128,7 +165,7 @@ export const RecoveryLinkModal: FC<RecoveryLinkModalProps> = ({
       </Modal.Body>
 
       <Modal.Footer>
-        <Button variant="secondary" onClick={onHide}>
+        <Button variant="secondary" onClick={handleHide}>
           Close
         </Button>
       </Modal.Footer>
