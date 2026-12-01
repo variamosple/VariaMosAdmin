@@ -33,6 +33,31 @@ describe("InfiniteSelect Component", () => {
     expect(screen.getByText("Choose language")).toBeInTheDocument();
   });
 
+  // FEB-13: a field in error is marked as such, as Bootstrap's isInvalid
+  it("marks the field in error only when told to", () => {
+    const { rerender } = render(
+      <InfiniteSelect
+        options={mockOptions}
+        placeholder="Choose language"
+        handleSelect={mockHandleSelect}
+      />,
+    );
+    const field = screen.getByRole("button", { name: "Choose language" });
+    expect(field).not.toHaveClass("is-invalid");
+    expect(field).not.toHaveAttribute("aria-invalid");
+
+    rerender(
+      <InfiniteSelect
+        options={mockOptions}
+        placeholder="Choose language"
+        handleSelect={mockHandleSelect}
+        isInvalid
+      />,
+    );
+    expect(field).toHaveClass("is-invalid");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("should toggle dropdown and render options on click", async () => {
     render(
       <InfiniteSelect

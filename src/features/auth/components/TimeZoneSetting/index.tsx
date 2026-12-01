@@ -16,6 +16,8 @@ interface TimeZoneSettingProps {
   /** The country of the profile: its zones come first. */
   countryCode?: string | null;
   now?: () => Date;
+  /** Shown without Change: the account may not save it (FRS-13). */
+  readOnly?: boolean;
 }
 
 // Enough for the zones of any country; more words narrow the search
@@ -173,6 +175,7 @@ const DraftButtons: FC<{ draft: Draft }> = ({ draft }) => (
 export const TimeZoneSetting: FC<TimeZoneSettingProps> = ({
   countryCode,
   now = currentDate,
+  readOnly = false,
 }) => {
   const searchId = useId();
   const browser = browserTimeZone();
@@ -189,14 +192,16 @@ export const TimeZoneSetting: FC<TimeZoneSettingProps> = ({
       <>
         <span className="fw-bold">Time zone: </span>
         {chosen ? describeZone(chosen, at) : `Browser time (${browser})`}
-        <Button
-          className="ms-1"
-          variant="primary"
-          size="sm"
-          onClick={draft.startEditing}
-        >
-          Change
-        </Button>
+        {readOnly ? null : (
+          <Button
+            className="ms-1"
+            variant="primary"
+            size="sm"
+            onClick={draft.startEditing}
+          >
+            Change
+          </Button>
+        )}
       </>
     );
   }

@@ -62,7 +62,7 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
     // Mock session info
     await mockSignedIn(page, [
       "micro-services::query",
-      "micro-services::manage",
+      "micro-services::update",
     ]);
   });
 
@@ -246,7 +246,7 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
   }) => {
     await mockSignedIn(page, [
       "micro-services::query",
-      "micro-services::manage",
+      "micro-services::update",
       "admin::notifications::dispatch",
     ]);
     await page.route("**/v1/micro-services?*", async (route) => {

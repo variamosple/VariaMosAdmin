@@ -25,9 +25,9 @@ import { IconButton } from "@/shared/components/IconButton";
 
 export interface MicroServiceRowProps {
   microService: MicroService;
-  onMicroServiceStart: (microservice: MicroService) => void;
-  onMicroServiceRestart: (microservice: MicroService) => void;
-  onMicroServiceStop: (microservice: MicroService) => void;
+  onMicroServiceStart?: (microservice: MicroService) => void;
+  onMicroServiceRestart?: (microservice: MicroService) => void;
+  onMicroServiceStop?: (microservice: MicroService) => void;
   onMicroServiceConfigure?: (microservice: MicroService) => void;
   // Given to whoever may send announcements (EV-86, MA-NO-05)
   onMicroServiceAnnounce?: (microservice: MicroService) => void;
@@ -160,36 +160,39 @@ type ServiceActionsProps = Omit<MicroServiceRowProps, "followUp"> & {
 
 const ServiceActions: FC<ServiceActionsProps> = (props) => {
   const { microService, isRunning, isBusy, showLogs } = props;
+  // Left out without micro-services::update (FEA-09)
+  const { onMicroServiceStart, onMicroServiceRestart, onMicroServiceStop } =
+    props;
   return (
     <ButtonGroup size="sm">
-      {!isRunning && (
+      {!isRunning && onMicroServiceStart ? (
         <IconButton
           variant="success"
-          onClick={() => props.onMicroServiceStart(microService)}
+          onClick={() => onMicroServiceStart(microService)}
           label="Start Service"
           disabled={isBusy}
           icon={<PlayFill />}
         />
-      )}
+      ) : null}
 
-      {isRunning ? (
-        <>
-          <IconButton
-            variant="warning"
-            onClick={() => props.onMicroServiceRestart(microService)}
-            label="Restart Service"
-            disabled={isBusy}
-            icon={<ArrowClockwise />}
-          />
+      {isRunning && onMicroServiceRestart ? (
+        <IconButton
+          variant="warning"
+          onClick={() => onMicroServiceRestart(microService)}
+          label="Restart Service"
+          disabled={isBusy}
+          icon={<ArrowClockwise />}
+        />
+      ) : null}
 
-          <IconButton
-            variant="danger"
-            onClick={() => props.onMicroServiceStop(microService)}
-            label="Stop Service"
-            disabled={isBusy}
-            icon={<StopFill />}
-          />
-        </>
+      {isRunning && onMicroServiceStop ? (
+        <IconButton
+          variant="danger"
+          onClick={() => onMicroServiceStop(microService)}
+          label="Stop Service"
+          disabled={isBusy}
+          icon={<StopFill />}
+        />
       ) : null}
 
       {props.onMicroServiceAnnounce ? (

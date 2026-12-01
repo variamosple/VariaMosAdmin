@@ -22,6 +22,7 @@ import {
   loadProblemOf,
 } from "@/shared/components/LoadProblem";
 import { useToast } from "@/shared/context/ToastContext";
+import { useCan } from "@/shared/hooks/useCan";
 import { resultToastOf } from "@/shared/hooks/useListChange";
 import { usePagedList } from "@/shared/hooks/usePagedList";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
@@ -174,6 +175,8 @@ const UserDetailsPageComponent: FC = () => {
   const changes = useRoleChanges(userIdParam, roles);
   const [showDelete, setShowDelete] = useState(false);
   const [toDeleteRole, setToDeleteRole] = useState<Role>();
+  // The server gives and takes roles with roles::assign, not users::update
+  const canAssign = useCan()("roles::assign");
 
   if (isLoading) return <LoadingPage />;
 
@@ -209,11 +212,13 @@ const UserDetailsPageComponent: FC = () => {
 
           <hr />
 
-          <UserRoleForm
-            isLoading={changes.isCreating}
-            onUserRoleSubmit={changes.onUserRoleCreate}
-            submitText="Assign role"
-          />
+          {canAssign && (
+            <UserRoleForm
+              isLoading={changes.isCreating}
+              onUserRoleSubmit={changes.onUserRoleCreate}
+              submitText="Assign role"
+            />
+          )}
 
           <UserRoleList
             items={roles.data}
@@ -221,10 +226,14 @@ const UserDetailsPageComponent: FC = () => {
             totalPages={roles.totalPages}
             currentPage={roles.currentPage}
             onPageChange={roles.onPageChange}
-            onRoleDelete={(role) => {
-              setToDeleteRole(role);
-              setShowDelete(true);
-            }}
+            onRoleDelete={
+              canAssign
+                ? (role) => {
+                    setToDeleteRole(role);
+                    setShowDelete(true);
+                  }
+                : undefined
+            }
           />
         </>
       ) : null}

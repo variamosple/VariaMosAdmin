@@ -14,8 +14,8 @@ import type { ListState } from "@/shared/hooks/usePagedList";
 export interface RoleListParameters extends PaginationControlsProps {
   items: Role[];
   state?: ListState;
-  onRoleEdit: (role: Role) => void;
-  onRoleDelete: (role: Role) => void;
+  onRoleEdit?: (role: Role) => void;
+  onRoleDelete?: (role: Role) => void;
   sort?: ListSort<RoleSortField>;
   onSort?: (field: RoleSortField) => void;
 }
@@ -59,19 +59,23 @@ export const RoleList: FC<RoleListParameters> = ({
                     icon={<Search />}
                   />
 
-                  <IconButton
-                    variant="primary"
-                    onClick={() => onRoleEdit(role)}
-                    label="Edit role"
-                    icon={<PencilFill />}
-                  />
+                  {onRoleEdit ? (
+                    <IconButton
+                      variant="primary"
+                      onClick={() => onRoleEdit(role)}
+                      label="Edit role"
+                      icon={<PencilFill />}
+                    />
+                  ) : null}
 
-                  <IconButton
-                    variant="danger"
-                    onClick={() => onRoleDelete(role)}
-                    label="Delete role"
-                    icon={<TrashFill />}
-                  />
+                  {onRoleDelete ? (
+                    <IconButton
+                      variant="danger"
+                      onClick={() => onRoleDelete(role)}
+                      label="Delete role"
+                      icon={<TrashFill />}
+                    />
+                  ) : null}
                 </ButtonGroup>
               </td>
             </tr>

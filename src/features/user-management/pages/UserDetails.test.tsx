@@ -27,9 +27,17 @@ vi.mock("@/shared/context/ToastContext", async () => ({
 }));
 
 // Mock @variamosple/variamos-components completely
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: ["users::query", "roles::assign"] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   return {
     withPageVisit: (component: ComponentType) => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     useRouter: vi.fn(),
     usePaginatedQuery: vi.fn(),
     ResponseModel: class ResponseModel<T = undefined> {
@@ -104,15 +112,17 @@ vi.mock("../components/UserRoleList", async () => ({
     onRoleDelete,
   }: {
     items?: Role[];
-    onRoleDelete: (role: Role) => void;
+    onRoleDelete?: (role: Role) => void;
   }) => (
     <div data-testid="user-role-list">
       {items?.map((item) => (
         <div key={item.id} data-testid={`role-row-${item.id}`}>
           {item.name}
-          <button type="button" onClick={() => onRoleDelete(item)}>
-            Delete {item.name}
-          </button>
+          {onRoleDelete ? (
+            <button type="button" onClick={() => onRoleDelete(item)}>
+              Delete {item.name}
+            </button>
+          ) : null}
         </div>
       ))}
     </div>
@@ -182,6 +192,7 @@ describe("UserDetailsPage Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    rights.permissions = ["users::query", "roles::assign"];
     delayUserQuery = false;
     createUserRoleCalled = 0;
     deleteUserRoleCalled = 0;
@@ -274,6 +285,21 @@ describe("UserDetailsPage Component", () => {
     await waitFor(() => {
       expect(document.title).toBe("User John Doe — VariaMos");
     });
+  });
+
+  // FEB-04: roles are given and taken with roles::assign, which the server
+  // asks for, not with users::update
+  it("shows the roles without changing them to an account that may only read", async () => {
+    rights.permissions = ["users::query", "users::update"];
+    render(<UserDetailsPage />);
+
+    expect(await screen.findByTestId("role-row-role-1")).toHaveTextContent(
+      "Administrator",
+    );
+    expect(screen.queryByTestId("user-role-form")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete Administrator" }),
+    ).not.toBeInTheDocument();
   });
 
   it("handles back to user list click", async () => {

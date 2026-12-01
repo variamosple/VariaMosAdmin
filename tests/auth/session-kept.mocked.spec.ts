@@ -17,7 +17,14 @@ const mockAdmin = async (page: Page, state: { current: AdminState }) => {
     switch (state.current) {
       case "signed-in":
         return route.fulfill(
-          json({ data: { user: { ...ADMIN, permissions: ["roles::query"] } } }),
+          json({
+            data: {
+              user: {
+                ...ADMIN,
+                permissions: ["roles::query", "roles::create"],
+              },
+            },
+          }),
         );
       case "down":
         return route.abort("connectionrefused");

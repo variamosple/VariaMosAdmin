@@ -27,6 +27,7 @@ import { queryRoleChoices } from "@/features/role-management/api/RoleRepository"
 import type { User } from "@/features/user-management/domain/Entity/User";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { RoleCheckboxList } from "@/shared/components/RoleCheckboxList";
+import { useCan } from "@/shared/hooks/useCan";
 import { useLoadedList } from "@/shared/hooks/useLoadedList";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import {
@@ -40,11 +41,14 @@ const accounts = (count: number) => `${count} account${count === 1 ? "" : "s"}`;
 
 type Audience = "broadcast" | "role" | "users";
 
+const ROLES_QUERY_PERMISSION = "roles::query";
+const USERS_QUERY_PERMISSION = "users::query";
+
 type Feedback = { type: "success" | "danger"; message: string };
 
 // Users are searched on the server by the picker (UX-03); roles are few,
-// they are loaded once
-const useRoleOptions = () => {
+// they are loaded once, by an account that may read them (FEA-11)
+const useRoleOptions = (canQuery: boolean) => {
   const {
     items: roles,
     total,
@@ -54,8 +58,8 @@ const useRoleOptions = () => {
   } = useLoadedList(queryRoleChoices, "The roles could not be loaded.");
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (canQuery) void load();
+  }, [canQuery, load]);
 
   return { roles, total, loading, error, load };
 };
@@ -235,24 +239,48 @@ const useDispatch = (draft: Draft) => {
   };
 };
 
-const AUDIENCE_CHOICES: { value: Audience; icon: ReactNode; label: string }[] =
-  [
-    {
-      value: "broadcast",
-      icon: <Megaphone size={16} />,
-      label: "Broadcast (All Users)",
-    },
-    { value: "role", icon: <People size={16} />, label: "By Role" },
-    { value: "users", icon: <Person size={16} />, label: "Specific Users" },
-  ];
+interface AudienceOption {
+  value: Audience;
+  icon: ReactNode;
+  label: string;
+  // Lists the roles or searches the accounts: offered with this right only
+  // (FEA-11); broadcasting needs no other right than dispatch
+  readRight?: string;
+}
 
-const AudienceChoice: FC<{ draft: Draft }> = ({ draft }) => {
+const AUDIENCE_CHOICES: AudienceOption[] = [
+  {
+    value: "broadcast",
+    icon: <Megaphone size={16} />,
+    label: "Broadcast (All Users)",
+  },
+  {
+    value: "role",
+    icon: <People size={16} />,
+    label: "By Role",
+    readRight: ROLES_QUERY_PERMISSION,
+  },
+  {
+    value: "users",
+    icon: <Person size={16} />,
+    label: "Specific Users",
+    readRight: USERS_QUERY_PERMISSION,
+  },
+];
+
+const AudienceChoice: FC<{
+  draft: Draft;
+  can: (permission: string) => boolean;
+}> = ({ draft, can }) => {
   const audienceId = useId();
+  const missing = AUDIENCE_CHOICES.filter(
+    ({ readRight }) => readRight && !can(readRight),
+  );
   return (
     <Form.Group className="mb-4">
       <Form.Label className="fw-semibold">Audience Selection</Form.Label>
       <div className="d-flex gap-3 flex-wrap">
-        {AUDIENCE_CHOICES.map(({ value, icon, label }) => (
+        {AUDIENCE_CHOICES.map(({ value, icon, label, readRight }) => (
           <Form.Check
             key={value}
             type="radio"
@@ -264,11 +292,19 @@ const AudienceChoice: FC<{ draft: Draft }> = ({ draft }) => {
             }
             name="audience"
             checked={draft.audience === value}
+            disabled={readRight !== undefined && !can(readRight)}
             onChange={() => draft.setAudience(value)}
             className="border rounded p-2 px-3 bg-light"
           />
         ))}
       </div>
+      {missing.length > 0 ? (
+        <Form.Text muted>
+          {missing
+            .map(({ label, readRight }) => `${label} needs ${readRight}.`)
+            .join(" ")}
+        </Form.Text>
+      ) : null}
     </Form.Group>
   );
 };
@@ -364,7 +400,8 @@ const SubmitButton: FC<{ submitting: boolean }> = ({ submitting }) => (
 const NotificationsAdminPageComponent: FC = () => {
   usePageTitle("Notifications");
   const draft = useNotificationDraft();
-  const roles = useRoleOptions();
+  const can = useCan();
+  const roles = useRoleOptions(can(ROLES_QUERY_PERMISSION));
   const dispatch = useDispatch(draft);
   const { feedback, pending } = dispatch;
 
@@ -384,7 +421,7 @@ const NotificationsAdminPageComponent: FC = () => {
               </p>
 
               <Form onSubmit={dispatch.review} noValidate>
-                <AudienceChoice draft={draft} />
+                <AudienceChoice draft={draft} can={can} />
 
                 {/* Target Audience Selectors */}
                 <AudienceTargets draft={draft} roles={roles} />

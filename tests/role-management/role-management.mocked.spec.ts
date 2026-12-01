@@ -8,6 +8,7 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
     await mockSignedIn(page, [
       "permissions::query",
       "roles::query",
+      "roles::create",
       "roles::update",
     ]);
   });

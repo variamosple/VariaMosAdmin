@@ -215,10 +215,13 @@ const useForgetBrowsers = () => {
 interface MfaSummaryProps {
   mfa: ReturnType<typeof useMfaStatus>;
   steps: MfaSteps;
+  readOnly: boolean;
 }
 
-const MfaSummary: FC<MfaSummaryProps> = ({ mfa, steps }) => {
+const MfaSummary: FC<MfaSummaryProps> = ({ mfa, steps, readOnly }) => {
   const { status, load } = mfa;
+  // Turning it on or off needs my-account::update (FRS-13)
+  const canTurn = Boolean(status?.available) && !readOnly;
   return (
     <div className="d-flex justify-content-between align-items-center gap-2">
       <div>
@@ -239,7 +242,7 @@ const MfaSummary: FC<MfaSummaryProps> = ({ mfa, steps }) => {
           Try again
         </Button>
       )}
-      {status?.available && status.enabled ? (
+      {canTurn && status?.enabled ? (
         <Button
           variant="outline-danger"
           size="sm"
@@ -248,7 +251,7 @@ const MfaSummary: FC<MfaSummaryProps> = ({ mfa, steps }) => {
           Turn off
         </Button>
       ) : null}
-      {status?.available && !status.enabled ? (
+      {canTurn && !status?.enabled ? (
         <Button size="sm" onClick={() => steps.open({ name: "password" })}>
           Turn on
         </Button>
@@ -428,7 +431,9 @@ const StepButton: FC<StepProps> = ({ formId, steps }) => {
  * turn it on with an authenticator app, keep the recovery codes, turn it
  * off with the password and a code.
  */
-export const TwoFactorCard: FC = () => {
+export const TwoFactorCard: FC<{ readOnly?: boolean }> = ({
+  readOnly = false,
+}) => {
   const titleId = useId();
   const stepFormId = useId();
   const mfa = useMfaStatus();
@@ -453,8 +458,8 @@ export const TwoFactorCard: FC = () => {
   return (
     <Card className="mt-3">
       <Card.Body>
-        <MfaSummary mfa={mfa} steps={steps} />
-        {mfa.status?.enabled ? <ForgetBrowsers /> : null}
+        <MfaSummary mfa={mfa} steps={steps} readOnly={readOnly} />
+        {mfa.status?.enabled && !readOnly ? <ForgetBrowsers /> : null}
       </Card.Body>
 
       {/* An error in the steps stays in the dialog: the page keeps its

@@ -90,6 +90,8 @@ export const RolePermissionForm: FC<RolePermissionFormProps> = ({
               isSearchable={true}
               searchInput={searchInput}
               setSearchInput={onSearchChange}
+              // The message shows by itself (T-30); the field says it too
+              isInvalid={Boolean(errors.permissionId)}
             />
           )}
         />

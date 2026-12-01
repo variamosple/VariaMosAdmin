@@ -6,6 +6,7 @@ import { ProjectFormModal } from "@/features/project-management/components/Proje
 import { ProjectList } from "@/features/project-management/components/ProjectList";
 import { ProjectSearchForm } from "@/features/project-management/components/ProjectsSearchForm";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { useProjectList } from "../../hooks/useProjectsList";
 
@@ -39,6 +40,10 @@ const ProjectListPageComponent: FC = () => {
     performDeleteProject,
     listState,
   } = useProjectList();
+  // The server refuses these actions without the right: not offered (FEB-04)
+  const can = useCan();
+  const canEdit = can("admin::projects::update");
+  const canDelete = can("admin::projects::delete");
   return (
     <Container fluid="sm" className="my-2">
       <Row className="align-items-center">
@@ -46,9 +51,11 @@ const ProjectListPageComponent: FC = () => {
           <h1 className="mb-0">Projects list</h1>
         </Col>
         <Col className="text-end">
-          <Button variant="primary" onClick={() => setShowCreate(true)}>
-            <Plus className="me-1" /> Create project
-          </Button>
+          {can("admin::projects::create") && (
+            <Button variant="primary" onClick={() => setShowCreate(true)}>
+              <Plus className="me-1" /> Create project
+            </Button>
+          )}
         </Col>
       </Row>
       <hr />
@@ -87,8 +94,8 @@ const ProjectListPageComponent: FC = () => {
         totalPages={totalPages}
         currentPage={currentPage}
         onPageChange={onPageChange}
-        onProjectEdit={onProjectEdit}
-        onProjectDelete={onProjectDelete}
+        onProjectEdit={canEdit ? onProjectEdit : undefined}
+        onProjectDelete={canDelete ? onProjectDelete : undefined}
       />
 
       <ConfirmationModal

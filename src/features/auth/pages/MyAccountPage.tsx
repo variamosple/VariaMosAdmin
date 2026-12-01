@@ -3,7 +3,8 @@ import {
   withPageVisit,
 } from "@variamosple/variamos-components";
 import { type FC, useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Col, Container, Row, Spinner } from "react-bootstrap";
+import { Alert, Button, Col, Container, Row, Spinner } from "react-bootstrap";
+import { Link } from "react-router-dom";
 import { PersonalInformationUpdateForModal } from "@/features/auth/components/UserInformationUpdateFormModal";
 import type { PasswordUpdate } from "@/features/user-management/domain/Entity/PasswordUpdate";
 import type { PersonalInformationUpdate } from "@/features/user-management/domain/Entity/PersonalInformationUpdate";
@@ -14,6 +15,7 @@ import {
   loadProblemOf,
 } from "@/shared/components/LoadProblem";
 import { useToast } from "@/shared/context/ToastContext";
+import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import {
   getMyAccount,
@@ -24,8 +26,9 @@ import { PasswordUpdateForm } from "../components/PasswordUpdateForm";
 import { TimeZoneSetting } from "../components/TimeZoneSetting";
 import { TwoFactorCard } from "../components/TwoFactorCard";
 
-// The signed-in account, read again after a change or on a retry
-const useMyAccount = () => {
+// The signed-in account, read again after a change or on a retry; not read
+// by a session the server would refuse it to (a guest, FRS-13)
+const useMyAccount = (canRead: boolean) => {
   const [user, setUser] = useState<User>();
   const [problem, setProblem] = useState<LoadProblemKind | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -41,8 +44,8 @@ const useMyAccount = () => {
   }, []);
 
   useEffect(() => {
-    queryUser();
-  }, [queryUser]);
+    if (canRead) queryUser();
+  }, [canRead, queryUser]);
 
   return { user, problem, isLoading, queryUser };
 };
@@ -91,7 +94,8 @@ const LoadingPage: FC = () => (
 
 interface AccountFieldsProps {
   user?: User;
-  onPasswordUpdate: () => void;
+  // Left out without my-account::update: the fields are only shown
+  onPasswordUpdate?: () => void;
 }
 
 const AccountFields: FC<AccountFieldsProps> = ({ user, onPasswordUpdate }) => (
@@ -113,27 +117,50 @@ const AccountFields: FC<AccountFieldsProps> = ({ user, onPasswordUpdate }) => (
     </Col>
 
     <Col className="col-12 col-md-6">
-      <TimeZoneSetting countryCode={user?.countryCode} />
+      <TimeZoneSetting
+        countryCode={user?.countryCode}
+        readOnly={!onPasswordUpdate}
+      />
     </Col>
 
     <Col className="col-12 col-md-6">
       <span className="fw-bold">Password: </span>{" "}
       <span className="text-muted">********</span>
-      <Button
-        className="ms-1"
-        variant="primary"
-        size="sm"
-        onClick={onPasswordUpdate}
-      >
-        Update
-      </Button>
+      {onPasswordUpdate ? (
+        <Button
+          className="ms-1"
+          variant="primary"
+          size="sm"
+          onClick={onPasswordUpdate}
+        >
+          Update
+        </Button>
+      ) : null}
     </Col>
   </Row>
 );
 
+// A session the server refuses the account to, such as a guest's: said,
+// instead of a failed read (FRS-13)
+const NoAccount: FC = () => (
+  <Container fluid="sm" className="my-2">
+    <h1>My account</h1>
+    <hr />
+    <Alert variant="info">
+      This session may not read an account here (it lacks my-account::query). A
+      guest session never may: <Link to="/login">sign in</Link> with an account,
+      or <Link to="/sign-up">create one</Link>.
+    </Alert>
+  </Container>
+);
+
 const MyAccountPageComponent: FC = () => {
   usePageTitle("My account");
-  const { user, problem, isLoading, queryUser } = useMyAccount();
+  const can = useCan();
+  const canRead = can("my-account::query");
+  // Every change of the account needs my-account::update (FRS-13)
+  const canUpdate = can("my-account::update");
+  const { user, problem, isLoading, queryUser } = useMyAccount(canRead);
   const password = useAccountChange<PasswordUpdate, void>(updateUserPassword, {
     title: "Password updated",
     message: "Your password has been changed.",
@@ -152,6 +179,7 @@ const MyAccountPageComponent: FC = () => {
     [user],
   );
 
+  if (!canRead) return <NoAccount />;
   if (isLoading) return <LoadingPage />;
 
   // A failed read shows its message, not empty fields (UX-24)
@@ -171,9 +199,11 @@ const MyAccountPageComponent: FC = () => {
         <h1 className="mb-0">My account</h1>
 
         <div>
-          <Button onClick={() => information.setShow(true)}>
-            Edit information
-          </Button>
+          {canUpdate ? (
+            <Button onClick={() => information.setShow(true)}>
+              Edit information
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -181,10 +211,10 @@ const MyAccountPageComponent: FC = () => {
 
       <AccountFields
         user={user}
-        onPasswordUpdate={() => password.setShow(true)}
+        onPasswordUpdate={canUpdate ? () => password.setShow(true) : undefined}
       />
 
-      <TwoFactorCard />
+      <TwoFactorCard readOnly={!canUpdate} />
 
       <PasswordUpdateForm
         showModal={password.show}

@@ -10,8 +10,8 @@ import { ProjectRowComponent } from "./ProjectRow";
 export interface ProjectListProps extends PaginationControlsProps {
   items: Project[];
   state?: ListState;
-  onProjectEdit: (project: Project) => void;
-  onProjectDelete: (project: Project) => void;
+  onProjectEdit?: (project: Project) => void;
+  onProjectDelete?: (project: Project) => void;
 }
 
 export const ProjectList: FC<ProjectListProps> = ({

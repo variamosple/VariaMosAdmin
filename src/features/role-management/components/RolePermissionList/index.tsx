@@ -11,7 +11,8 @@ import type { ListState } from "@/shared/hooks/usePagedList";
 export interface PermissionListParameters extends PaginationControlsProps {
   items: Permission[];
   state?: ListState;
-  onPermissionDelete: (permission: Permission) => void;
+  // Left out without roles::update: no Actions column (FEB-04)
+  onPermissionDelete?: (permission: Permission) => void;
 }
 
 export const RolePermissionList: FC<PermissionListParameters> = ({
@@ -37,7 +38,7 @@ export const RolePermissionList: FC<PermissionListParameters> = ({
 
             <th>Name</th>
 
-            <th>Actions</th>
+            {onPermissionDelete ? <th>Actions</th> : null}
           </tr>
         </thead>
 
@@ -48,23 +49,25 @@ export const RolePermissionList: FC<PermissionListParameters> = ({
 
               <td>{permission.name}</td>
 
-              <td>
-                <ButtonGroup size="sm">
-                  <IconButton
-                    variant="danger"
-                    onClick={() => onPermissionDelete(permission)}
-                    label="Delete role permission"
-                    icon={<TrashFill />}
-                  />
-                </ButtonGroup>
-              </td>
+              {onPermissionDelete ? (
+                <td>
+                  <ButtonGroup size="sm">
+                    <IconButton
+                      variant="danger"
+                      onClick={() => onPermissionDelete(permission)}
+                      label="Delete role permission"
+                      icon={<TrashFill />}
+                    />
+                  </ButtonGroup>
+                </td>
+              ) : null}
             </tr>
           ))}
           {state ? (
             <TableStateRow
               state={state}
               isEmpty={!items?.length}
-              colSpan={3}
+              colSpan={onPermissionDelete ? 3 : 2}
               items="permissions"
             />
           ) : null}

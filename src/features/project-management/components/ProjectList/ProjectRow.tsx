@@ -22,8 +22,8 @@ import { formatBoolean } from "@/shared/constants";
 
 export interface ProjectRowProps {
   project: Project;
-  onProjectEdit: (project: Project) => void;
-  onProjectDelete: (project: Project) => void;
+  onProjectEdit?: (project: Project) => void;
+  onProjectDelete?: (project: Project) => void;
 }
 
 export const ProjectRowComponent: FC<ProjectRowProps> = ({
@@ -88,19 +88,23 @@ export const ProjectRowComponent: FC<ProjectRowProps> = ({
 
         <td>
           <ButtonGroup size="sm">
-            <IconButton
-              variant="primary"
-              onClick={() => onProjectEdit(project)}
-              label="Edit project"
-              icon={<PencilFill />}
-            />
+            {onProjectEdit ? (
+              <IconButton
+                variant="primary"
+                onClick={() => onProjectEdit(project)}
+                label="Edit project"
+                icon={<PencilFill />}
+              />
+            ) : null}
 
-            <IconButton
-              variant="danger"
-              onClick={() => onProjectDelete(project)}
-              label="Delete project"
-              icon={<TrashFill />}
-            />
+            {onProjectDelete ? (
+              <IconButton
+                variant="danger"
+                onClick={() => onProjectDelete(project)}
+                label="Delete project"
+                icon={<TrashFill />}
+              />
+            ) : null}
 
             <IconButton
               size="sm"

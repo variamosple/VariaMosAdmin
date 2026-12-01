@@ -11,7 +11,8 @@ import type { ListState } from "@/shared/hooks/usePagedList";
 export interface UserRoleListParameters extends PaginationControlsProps {
   items: Role[];
   state?: ListState;
-  onRoleDelete: (role: Role) => void;
+  // Left out without roles::assign: no Actions column (FEB-04)
+  onRoleDelete?: (role: Role) => void;
 }
 
 export const UserRoleList: FC<UserRoleListParameters> = ({
@@ -37,7 +38,7 @@ export const UserRoleList: FC<UserRoleListParameters> = ({
 
             <th>Name</th>
 
-            <th>Actions</th>
+            {onRoleDelete ? <th>Actions</th> : null}
           </tr>
         </thead>
 
@@ -48,23 +49,25 @@ export const UserRoleList: FC<UserRoleListParameters> = ({
 
               <td>{role.name}</td>
 
-              <td>
-                <ButtonGroup size="sm">
-                  <IconButton
-                    variant="danger"
-                    onClick={() => onRoleDelete(role)}
-                    label="Delete user role"
-                    icon={<TrashFill />}
-                  />
-                </ButtonGroup>
-              </td>
+              {onRoleDelete ? (
+                <td>
+                  <ButtonGroup size="sm">
+                    <IconButton
+                      variant="danger"
+                      onClick={() => onRoleDelete(role)}
+                      label="Delete user role"
+                      icon={<TrashFill />}
+                    />
+                  </ButtonGroup>
+                </td>
+              ) : null}
             </tr>
           ))}
           {state ? (
             <TableStateRow
               state={state}
               isEmpty={!items?.length}
-              colSpan={3}
+              colSpan={onRoleDelete ? 3 : 2}
               items="roles"
             />
           ) : null}

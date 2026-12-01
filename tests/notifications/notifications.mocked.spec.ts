@@ -32,9 +32,11 @@ test.describe("Notifications Admin - Mocked E2E Flows", () => {
     await context.clearCookies();
 
     // Mock session info
-    await mockSignedIn(page, ["admin::notifications::dispatch"], {
-      id: "admin-1",
-    });
+    await mockSignedIn(
+      page,
+      ["admin::notifications::dispatch", "roles::query", "users::query"],
+      { id: "admin-1" },
+    );
 
     // Mock query users
     await page.route("**/v1/users*", async (route) => {

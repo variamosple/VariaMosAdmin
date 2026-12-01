@@ -33,7 +33,10 @@ test.describe("Language Management - Mocked Flows", () => {
   test.beforeEach(async ({ page, context }) => {
     await context.clearCookies();
 
-    await mockSignedIn(page, ["admin::languages::query"]);
+    await mockSignedIn(page, [
+      "admin::languages::query",
+      "admin::languages::update",
+    ]);
 
     await page.route("**/v1/admin/languages*", async (route) => {
       await route.fulfill({

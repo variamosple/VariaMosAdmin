@@ -10,10 +10,10 @@ import { ModelRowComponent } from "./ModelRow";
 export interface ModelListProps extends PaginationControlsProps {
   items: Model[];
   state?: ListState;
-  onModelEdit: (model: Model) => void;
-  onModelDelete: (model: Model) => void;
-  onModelToggleLevel: (model: Model) => void;
-  onModelToggleVisibility: (model: Model) => void;
+  onModelEdit?: (model: Model) => void;
+  onModelDelete?: (model: Model) => void;
+  onModelToggleLevel?: (model: Model) => void;
+  onModelToggleVisibility?: (model: Model) => void;
 }
 
 export const ModelList: FC<ModelListProps> = ({

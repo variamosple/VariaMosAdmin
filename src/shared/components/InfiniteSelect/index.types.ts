@@ -13,4 +13,6 @@ export type SelectProps<T> = {
   searchInput?: string;
   lastOptionRef?: (node: Element | null) => void;
   setSearchInput?: (search: string) => void;
+  /** Marks the field in error, as Bootstrap's `isInvalid` (FEB-13). */
+  isInvalid?: boolean;
 };

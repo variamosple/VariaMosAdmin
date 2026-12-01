@@ -42,7 +42,10 @@ test.describe("Project Management - Mocked Flows", () => {
   test.beforeEach(async ({ page, context }) => {
     await context.clearCookies();
 
-    await mockSignedIn(page, ["admin::projects::query"]);
+    await mockSignedIn(page, [
+      "admin::projects::query",
+      "admin::projects::update",
+    ]);
 
     await page.route("**/v1/admin/projects*", async (route) => {
       await route.fulfill({

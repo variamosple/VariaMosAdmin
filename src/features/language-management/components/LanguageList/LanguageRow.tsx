@@ -16,10 +16,10 @@ import { type Language, LanguageStatus } from "../../domain/Entity/Language";
 
 export interface LanguageRowProps {
   language: Language;
-  onLanguageEdit: (language: Language) => void;
-  onLanguageDelete: (language: Language) => void;
-  onLanguageActivate: (language: Language) => void;
-  onLanguageDeactivate: (language: Language) => void;
+  onLanguageEdit?: (language: Language) => void;
+  onLanguageDelete?: (language: Language) => void;
+  onLanguageActivate?: (language: Language) => void;
+  onLanguageDeactivate?: (language: Language) => void;
 }
 
 // What can be done with a language, from its state
@@ -65,38 +65,42 @@ interface LanguageActionsProps extends LanguageRowProps {
 
 const LanguageActions: FC<LanguageActionsProps> = (props) => {
   const { language, show } = props;
+  const { onLanguageEdit, onLanguageDeactivate } = props;
+  const { onLanguageActivate, onLanguageDelete } = props;
   const { canDeactivate, canActivate, canDelete } = actionsOf(language);
   return (
     <ButtonGroup size="sm">
-      <IconButton
-        variant="primary"
-        onClick={() => props.onLanguageEdit(language)}
-        label="Edit language"
-        icon={<PencilFill />}
-      />
+      {onLanguageEdit ? (
+        <IconButton
+          variant="primary"
+          onClick={() => onLanguageEdit(language)}
+          label="Edit language"
+          icon={<PencilFill />}
+        />
+      ) : null}
 
-      {canDeactivate ? (
+      {canDeactivate && onLanguageDeactivate ? (
         <IconButton
           variant="warning"
-          onClick={() => props.onLanguageDeactivate(language)}
+          onClick={() => onLanguageDeactivate(language)}
           label="Deactivate language"
           icon={<StopFill />}
         />
       ) : null}
 
-      {canActivate ? (
+      {canActivate && onLanguageActivate ? (
         <IconButton
           variant="success"
-          onClick={() => props.onLanguageActivate(language)}
+          onClick={() => onLanguageActivate(language)}
           label="Activate language"
           icon={<PlayFill />}
         />
       ) : null}
 
-      {canDelete ? (
+      {canDelete && onLanguageDelete ? (
         <IconButton
           variant="danger"
-          onClick={() => props.onLanguageDelete(language)}
+          onClick={() => onLanguageDelete(language)}
           label="Delete language"
           icon={<TrashFill />}
         />

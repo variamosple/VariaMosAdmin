@@ -21,6 +21,7 @@ import {
 } from "@/shared/components/LoadProblem";
 import { SearchForm } from "@/shared/components/SearchForm";
 import { useToast } from "@/shared/context/ToastContext";
+import { useCan } from "@/shared/hooks/useCan";
 import { resultToastOf } from "@/shared/hooks/useListChange";
 import { usePagedList } from "@/shared/hooks/usePagedList";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
@@ -184,6 +185,8 @@ const RoleDetailsPageComponent: FC = () => {
   const changes = usePermissionChanges(roleIdParam, permissions);
   const [showDelete, setShowDelete] = useState(false);
   const [toDeletePermission, setToDeletePermission] = useState<Permission>();
+  // Read with roles::query; its permissions change with roles::update (FEB-04)
+  const canUpdate = useCan()("roles::update");
 
   if (isLoading) return <LoadingPage />;
 
@@ -212,10 +215,12 @@ const RoleDetailsPageComponent: FC = () => {
 
       {Boolean(role) && (
         <>
-          <RolePermissionForm
-            isLoading={changes.isCreating}
-            onRolePermissionSubmit={changes.onRolePermissionCreate}
-          />
+          {canUpdate ? (
+            <RolePermissionForm
+              isLoading={changes.isCreating}
+              onRolePermissionSubmit={changes.onRolePermissionCreate}
+            />
+          ) : null}
 
           <SearchForm
             isLoading={permissions.listState.isLoading}
@@ -230,10 +235,14 @@ const RoleDetailsPageComponent: FC = () => {
             totalPages={permissions.totalPages}
             currentPage={permissions.currentPage}
             onPageChange={permissions.onPageChange}
-            onPermissionDelete={(permission) => {
-              setToDeletePermission(permission);
-              setShowDelete(true);
-            }}
+            onPermissionDelete={
+              canUpdate
+                ? (permission) => {
+                    setToDeletePermission(permission);
+                    setShowDelete(true);
+                  }
+                : undefined
+            }
           />
         </>
       )}

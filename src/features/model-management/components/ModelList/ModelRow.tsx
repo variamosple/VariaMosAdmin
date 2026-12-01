@@ -17,10 +17,10 @@ import { formatBoolean } from "@/shared/constants";
 
 export interface ModelRowProps {
   model: Model;
-  onModelEdit: (model: Model) => void;
-  onModelDelete: (model: Model) => void;
-  onModelToggleLevel: (model: Model) => void;
-  onModelToggleVisibility: (model: Model) => void;
+  onModelEdit?: (model: Model) => void;
+  onModelDelete?: (model: Model) => void;
+  onModelToggleLevel?: (model: Model) => void;
+  onModelToggleVisibility?: (model: Model) => void;
 }
 
 const levelLabel = (model: Model) =>
@@ -50,24 +50,28 @@ interface ModelActionsProps extends ModelRowProps {
 }
 
 const ModelActions: FC<ModelActionsProps> = (props) => {
-  const { model } = props;
+  const { model, onModelEdit, onModelDelete } = props;
   return (
     <ButtonGroup size="sm">
-      <IconButton
-        variant="primary"
-        onClick={() => props.onModelEdit(model)}
-        label="Edit model"
-        icon={<PencilFill />}
-      />
+      {onModelEdit ? (
+        <IconButton
+          variant="primary"
+          onClick={() => onModelEdit(model)}
+          label="Edit model"
+          icon={<PencilFill />}
+        />
+      ) : null}
 
-      <IconButton
-        variant="danger"
-        onClick={() => props.onModelDelete(model)}
-        label="Delete model"
-        icon={<TrashFill />}
-      />
+      {onModelDelete ? (
+        <IconButton
+          variant="danger"
+          onClick={() => onModelDelete(model)}
+          label="Delete model"
+          icon={<TrashFill />}
+        />
+      ) : null}
 
-      {model.isDeleted ? null : (
+      {model.isDeleted || !props.onModelToggleLevel ? null : (
         <>
           <IconButton
             variant="warning"
@@ -115,7 +119,7 @@ const ToggleConfirmations: FC<ToggleConfirmationsProps> = (props) => {
         confirmLabel="Change level"
         confirmButtonVariant="warning"
         onConfirm={() => {
-          props.onModelToggleLevel(model);
+          props.onModelToggleLevel?.(model);
           setAsked(null);
         }}
         onCancel={() => setAsked(null)}
@@ -128,7 +132,7 @@ const ToggleConfirmations: FC<ToggleConfirmationsProps> = (props) => {
         confirmLabel={model.isPublic ? "Make private" : "Make public"}
         confirmButtonVariant="secondary"
         onConfirm={() => {
-          props.onModelToggleVisibility(model);
+          props.onModelToggleVisibility?.(model);
           setAsked(null);
         }}
         onCancel={() => setAsked(null)}

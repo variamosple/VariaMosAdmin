@@ -8,6 +8,15 @@ import { lastOf } from "../../../../shared/tests/lastOf";
 import { PermissionListPage } from "./index";
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
+// The rights of the signed-in account, changed by the tests (FEB-04)
+const rights = vi.hoisted(() => ({
+  permissions: [
+    "permissions::create",
+    "permissions::update",
+    "permissions::delete",
+  ] as string[],
+}));
+
 vi.mock("@variamosple/variamos-components", async () => {
   const React = require("react") as typeof import("react");
   const { useState, useCallback } = React;
@@ -17,6 +26,9 @@ vi.mock("@variamosple/variamos-components", async () => {
       await import("@/shared/tests/mocks/variamosComponents")
     ).formInput()),
     withPageVisit: <T,>(component: T): T => component,
+    useSession: () => ({
+      user: { id: "admin", permissions: rights.permissions },
+    }),
     ResponseModel: class ResponseModel<T> {
       errorCode?: number;
       message?: string;
@@ -82,6 +94,11 @@ vi.mock("@variamosple/variamos-components", async () => {
 
 describe("PermissionListPage Integration", () => {
   beforeEach(() => {
+    rights.permissions = [
+      "permissions::create",
+      "permissions::update",
+      "permissions::delete",
+    ];
     vi.clearAllMocks();
 
     server.use(
@@ -227,5 +244,18 @@ describe("PermissionListPage Integration", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(SYSTEM_ERROR_MESSAGE)).toHaveLength(1);
     consoleSpy.mockRestore();
+  });
+
+  // FEB-04: the server refuses these actions to a read-only account
+  it("offers no change to an account that may only read", async () => {
+    rights.permissions = ["permissions::query"];
+    renderPage(<PermissionListPage />);
+
+    expect(await screen.findByText("READ_PRIVILEGES")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create permission" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Edit permission")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete permission")).not.toBeInTheDocument();
   });
 });
