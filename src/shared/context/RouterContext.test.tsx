@@ -1,3 +1,5 @@
+// Addresses that run a script once decoded
+// cspell:ignore aalert
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useContext } from "react";
@@ -48,8 +50,8 @@ vi.mock("@variamosple/variamos-components", async () => {
       ),
     },
     getBasePath: () => "/vms",
-    isAbsoluteUrl: (url: string) =>
-      url.startsWith("http://") || url.startsWith("https://"),
+    // As the library tests it: any "scheme://host" (FRS-23)
+    isAbsoluteUrl: (url: string) => /^[a-z]+:\/\/[^/]+/i.test(url),
   };
 });
 
@@ -198,6 +200,29 @@ describe("RouterContext & RouterContextProvider", () => {
 
     expect(window.open).toHaveBeenCalledWith(url, "_self");
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  // FRS-23: these pass isAbsoluteUrl, and javascript:// runs its script
+  it.each([
+    "javascript://x%0aalert(1)",
+    "JavaScript://x%0aalert(1)",
+    "data://text/html,x",
+    "vbscript://x",
+  ])("opens nothing for %s, which is not a web address", async (url) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(
+      <RouterContextProvider>
+        <NavigateTo url={url} />
+      </RouterContextProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Go" }));
+
+    expect(window.open).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("Navigation refused: not a web address");
+    warn.mockRestore();
   });
 
   it("subscribes to variamosNavigate event on mount and unsubscribes on unmount", () => {

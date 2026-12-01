@@ -74,11 +74,25 @@ for name in $RUNTIME_VARIABLES; do
 done
 printf 'window.__VARIAMOS_CONFIG__ = {%s};\n' "$entries" > "$config_js"
 
+# An origin is written into the nginx configuration: a quote or a
+# semicolon in it would end the header and add directives (FRS-15). Only a
+# host name, or an IPv6 address in brackets, and a port are kept; the start
+# stops on anything else, naming the variable, never its value.
+is_origin() {
+  printf '%s' "$1" \
+    | grep -qxE '(https?|wss?)://([a-z0-9._-]+|\[[0-9a-f:.]+\])(:[0-9]+)?'
+}
+
 origins=""
 for name in $API_VARIABLES; do
   value_of "$name"
   origin="$(origin_of "$value")"
-  [ -z "$origin" ] || origins="$origins$origin
+  [ -z "$origin" ] && continue
+  if ! is_origin "$origin"; then
+    echo "runtime-config: $name is not a valid address" >&2
+    exit 1
+  fi
+  origins="$origins$origin
 "
 done
 list="$(printf '%s' "$origins" | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"

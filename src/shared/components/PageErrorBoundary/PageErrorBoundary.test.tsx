@@ -124,4 +124,29 @@ describe("PageErrorBoundary (ADM-N43)", () => {
     });
     Events.unsubscribe("openReportBugModal", onOpen);
   });
+
+  // FRS-09: the query of the address may hold a reset token
+  it("reports the route of the page without its query", async () => {
+    window.location.hash = "#/reset-password?token=t0k3n";
+    const opened = vi.fn();
+    const onOpen = (event: CustomEvent<BugReportPrefill>) =>
+      opened(event.detail);
+    Events.subscribe("openReportBugModal", onOpen);
+    render(
+      <PageErrorBoundary resetKey="/reset-password">
+        <Broken />
+      </PageErrorBoundary>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Report this problem" }),
+    );
+
+    const [[report]] = opened.mock.calls as [[BugReportPrefill]];
+    const { description } = report;
+    expect(description).toContain("Page: /reset-password\n");
+    expect(description).not.toContain("t0k3n");
+    Events.unsubscribe("openReportBugModal", onOpen);
+    window.location.hash = "";
+  });
 });

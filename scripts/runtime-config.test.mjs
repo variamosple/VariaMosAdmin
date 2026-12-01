@@ -36,6 +36,7 @@ function start(build, variables = {}) {
     headersTemplate(build),
   );
   execFileSync("sh", [SCRIPT], {
+    stdio: "pipe",
     env: {
       PATH: process.env.PATH,
       RUNTIME_CONFIG_DIR: dir,
@@ -101,6 +102,36 @@ describe("configuration read at container start", () => {
     };
 
     expect(start(odd).headers).toBe(securityHeaders(odd));
+  });
+
+  it("keeps an IPv6 address and a service name, as the build does", () => {
+    const hosts = {
+      ...BUILD,
+      VITE_ADMIN_API_URL: "http://[::1]:4000/admin",
+      VITE_PROJECTS_API_URL: "http://vms_projects:5000/",
+    };
+
+    expect(start(hosts).headers).toBe(securityHeaders(hosts));
+  });
+
+  // FRS-15: the origin is written into the nginx configuration
+  it.each([
+    'https://api.example.org";add_header X-Injected "1',
+    "https://api.example.org;evil",
+    "https://api example.org",
+    "https://api.example.org:44x3",
+  ])("stops the start on %s, naming the variable only", (address) => {
+    let stderr = "";
+    try {
+      start(BUILD, { VITE_LANGUAGES_API_URL: address });
+    } catch (error) {
+      stderr = String(error.stderr);
+    }
+
+    expect(stderr).toContain(
+      "runtime-config: VITE_LANGUAGES_API_URL is not a valid address",
+    );
+    expect(stderr).not.toContain("api.example.org");
   });
 
   it("keeps only the page origin and Google when no address is set", () => {

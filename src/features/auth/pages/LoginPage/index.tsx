@@ -4,6 +4,7 @@ import { Alert, Button, Spinner } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import type { Credentials } from "@/features/user-management/domain/Entity/Credentials";
 import { loginMessageOf } from "@/shared/api/errorMessages";
+import { safeRedirectOf } from "@/shared/domain/SafeRedirect";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { pageLoader } from "@/shared/infrastructure/PageLoader";
@@ -15,7 +16,7 @@ import { GoogleLogin } from "../../components/GoogleLogin";
 import { LoginForm } from "../../components/LoginForm";
 import { MfaCodeForm } from "../../components/MfaCodeForm";
 import { trustedDeviceDaysOf } from "../../domain/Mfa";
-import { redirectToOf, safeRedirectOf } from "../../domain/Redirect";
+import { redirectToOf } from "../../domain/Redirect";
 import { useLeaveWhenSignedIn } from "../../hooks/useLeaveWhenSignedIn";
 
 // The sign-in steps: password, second factor, or guest

@@ -11,7 +11,7 @@ const PUBLIC_PATHS = new Set([
  * The path of the hash route, without its query nor a final slash, as the
  * router matches it: "#/login?x=1" and "#/login/" give "/login" (FRS-10).
  */
-const currentRoutePath = () => {
+export const currentRoutePath = () => {
   const [path = ""] = window.location.hash.replace(/^#/, "").split("?");
   return path.replace(/(.)\/+$/, "$1");
 };
