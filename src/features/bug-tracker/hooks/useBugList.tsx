@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { isOneOf } from "@/shared/domain/Value/isOneOf";
@@ -105,8 +106,12 @@ const useBugPage = () => {
     [filterKey],
   );
   const [totalCount, setTotalCount] = useState<number>(0);
+  // Only the answer to the latest load is shown: a slower one, for another
+  // tab, filter or page, would replace it and move the address (FEA-04)
+  const latestRef = useRef(0);
 
   const fetchBugs = useCallback(async () => {
+    const request = ++latestRef.current;
     setIsLoading(true);
     setLoadError(null);
 
@@ -118,6 +123,7 @@ const useBugPage = () => {
       const status = activeTab === "local" ? "pending" : "rejected";
       response = await queryLocalBugs({ ...filter, ...page, status });
     }
+    if (request !== latestRef.current) return;
 
     if (response.errorCode) {
       setBugs([]);
@@ -180,24 +186,36 @@ const noteOf = (n: RawBugNote): BugStatusLog => ({
 
 type SetError = (error: string | null) => void;
 
-// The comments of the bug shown in the details modal
-const useBugNotes = (setError: SetError) => {
+// The comments of the bug shown in the details modal. Only the answer to
+// the latest read is shown, and its failure is shown in the modal: the
+// notes of another bug never stay under this one (FEA-05)
+const useBugNotes = () => {
   const [notes, setNotes] = useState<BugStatusLog[]>([]);
   const [isLoadingNotes, setIsLoadingNotes] = useState<boolean>(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
+  const latestRef = useRef(0);
 
-  const fetchNotes = useCallback(
-    async (bugId: string) => {
-      setIsLoadingNotes(true);
-      setError(null);
-      const response = await queryBugNotes(bugId);
-      if (response.errorCode) {
-        setError(response.message || "Failed to load bug notes");
-      } else {
-        setNotes((response.data ?? []).map(noteOf));
-      }
-      setIsLoadingNotes(false);
+  const fetchNotes = useCallback(async (bugId: string) => {
+    const request = ++latestRef.current;
+    setIsLoadingNotes(true);
+    setNotesError(null);
+    const response = await queryBugNotes(bugId);
+    if (request !== latestRef.current) return;
+    if (response.errorCode) {
+      setNotesError(response.message || "Failed to load bug notes");
+    } else {
+      setNotes((response.data ?? []).map(noteOf));
+    }
+    setIsLoadingNotes(false);
+  }, []);
+
+  // A bug just opened starts with no notes, not those of the last one
+  const openNotes = useCallback(
+    (bugId: string) => {
+      setNotes([]);
+      return fetchNotes(bugId);
     },
-    [setError],
+    [fetchNotes],
   );
 
   // Resolves to the error message, shown in the details modal (UX-09)
@@ -213,7 +231,14 @@ const useBugNotes = (setError: SetError) => {
     return null;
   };
 
-  return { notes, isLoadingNotes, fetchNotes, handleAddNote };
+  return {
+    notes,
+    isLoadingNotes,
+    notesError,
+    fetchNotes,
+    openNotes,
+    handleAddNote,
+  };
 };
 
 // The creation of a bug: its failure is shown in the form, which stays
@@ -341,7 +366,7 @@ const useBugDetailsActions = ({ fetchBugs, setBugs }: BugActionsDeps) => {
 export const useBugList = () => {
   const options = useBugOptions();
   const { setBugs, fetchBugs, ...page } = useBugPage();
-  // The failure of an action or of the comments, shown above the list
+  // The failure of an action, shown above the list
   const [error, setError] = useState<string | null>(null);
   const deps = { fetchBugs, setBugs, setError };
 
@@ -353,6 +378,6 @@ export const useBugList = () => {
     ...useLocalBugActions(deps),
     ...useBugDetailsActions(deps),
     refreshBugs: fetchBugs,
-    ...useBugNotes(setError),
+    ...useBugNotes(),
   };
 };

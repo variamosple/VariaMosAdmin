@@ -30,6 +30,7 @@ const DetailsWithDraft = ({
       assignableUsers={[{ id: "admin-2", name: "Ana Admin" }]}
       notes={[]}
       isLoadingNotes={false}
+      notesError={null}
       draft={{
         body,
         setBody,
