@@ -63,12 +63,21 @@ export const requestSignIn = (
     .catch((error) => toErrorResponse(error, failure));
 };
 
+/**
+ * Signs in as the guest kept by this browser, with the secret the admin
+ * handed to it: both null for a new guest. Without its secret, the admin
+ * gives a new guest (EV-146, SEC-14; variamos-components 0.15.0).
+ */
 export const requestSignInAsGuest = (
   guestId?: string | null,
+  guestSecret?: string | null,
 ): Promise<ResponseModel<singInResponse>> => {
   const failure =
     "Error when trying to sign in as guest, please try again later.";
-  return ADMIN_CLIENT.post("/auth/guest/sign-in", { guestId })
+  return ADMIN_CLIENT.post("/auth/guest/sign-in", {
+    guestId: guestId ?? null,
+    guestSecret: guestSecret ?? null,
+  })
     .then((response) => parseResponse(signedInSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
