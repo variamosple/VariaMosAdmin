@@ -303,7 +303,11 @@ describe("TwoFactorCard", () => {
 
     await user.click(await screen.findByRole("button", { name: "Turn on" }));
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The dialog leaves after its fade: on a busy machine (CI), not yet
+    // when the key is released
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
 
     await user.click(screen.getByRole("button", { name: "Turn on" }));
     await user.type(
