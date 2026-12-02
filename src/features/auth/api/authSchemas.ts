@@ -8,6 +8,8 @@ import type { PasswordPolicy } from "../domain/PasswordPolicy";
 export const signedInSchema: z.ZodMiniType<singInResponse> = z.looseObject({
   id: z.optional(z.string()),
   redirect: z.string(),
+  // Given to a guest, sent back at its next sign in (EV-146)
+  guestSecret: z.optional(z.string()),
 });
 
 /** The sign-in answer; `mfaRequired` when the code is still expected. */
