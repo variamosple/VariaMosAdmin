@@ -43,14 +43,21 @@ const EXPECTED_ERROR_MESSAGES: Record<
   PASSWORD_REUSED: "The new password must be different from the current one.",
 };
 
-// For services that answer an HTTP status instead of a code
+// For services that answer an HTTP status instead of a code, and for the
+// pages of the proxy (FRS-04)
 const CODE_OF_STATUS: Record<number, keyof typeof EXPECTED_ERROR_MESSAGES> = {
   400: ErrorCodes.INVALID_INPUT,
   401: ErrorCodes.UNAUTHORIZED_ACCESS,
   403: ErrorCodes.FORBIDDEN,
   404: ErrorCodes.ENTITY_NOT_FOUND,
   409: ErrorCodes.DUPLICATE_ENTITY,
+  422: ErrorCodes.INVALID_INPUT,
   429: ErrorCodes.TOO_MANY_REQUESTS,
+};
+
+// A status no error code of the admin API stands for
+const MESSAGE_OF_STATUS: Record<number, string> = {
+  413: "What you sent is too large. Send a smaller file or a shorter text.",
 };
 
 const isExpectedCode = (
@@ -75,6 +82,7 @@ export const errorMessageOf = (
   }
   return (
     apiMessage ||
+    MESSAGE_OF_STATUS[status] ||
     EXPECTED_ERROR_MESSAGES[CODE_OF_STATUS[status] ?? ErrorCodes.INVALID_INPUT]
   );
 };

@@ -101,20 +101,77 @@ describe("toErrorResponse", () => {
   });
 
   it.each([
-    ["an HTML page from the proxy", 502, UNREACHABLE_MESSAGE],
-    ["a gateway timeout", 504, UNREACHABLE_MESSAGE],
-    ["an empty body", 500, SYSTEM_ERROR_MESSAGE],
-    ["a body without code or message", 400, SYSTEM_ERROR_MESSAGE],
-  ])("answers an error with the status for %s", (_label, status, message) => {
-    const body = status === 502 ? "<html>502 Bad Gateway</html>" : "";
-    const response = toErrorResponse(
-      failedWith(status, _label.includes("without") ? { error: "x" } : body),
-      "Fallback",
-    );
+    [
+      "an HTML page from the proxy",
+      502,
+      "<html>502 Bad Gateway</html>",
+      UNREACHABLE_MESSAGE,
+    ],
+    ["a gateway timeout", 504, "", UNREACHABLE_MESSAGE],
+    ["an empty body", 500, "", SYSTEM_ERROR_MESSAGE],
+    [
+      "a server error from FastAPI",
+      500,
+      { detail: "Traceback (most recent call last)" },
+      SYSTEM_ERROR_MESSAGE,
+    ],
+    [
+      "a body without code or message",
+      400,
+      { error: "x" },
+      "The request is not valid. Check the form and try again.",
+    ],
+  ])(
+    "answers an error with the status for %s",
+    (_label, status, body, message) => {
+      const response = toErrorResponse(failedWith(status, body), "Fallback");
 
-    expect(response.errorCode).toBe(status);
-    expect(response.message).toBe(message);
-  });
+      expect(response.errorCode).toBe(status);
+      expect(response.message).toBe(message);
+    },
+  );
+
+  // FRS-04: a body outside the envelope of the admin API
+  it.each([
+    [
+      "the detail of FastAPI",
+      413,
+      { detail: "The model is larger than 5 MB." },
+      "The model is larger than 5 MB.",
+    ],
+    [
+      "a refusal of FastAPI",
+      403,
+      { detail: "Not allowed on this project." },
+      "Not allowed on this project.",
+    ],
+    [
+      "the validation list of FastAPI",
+      422,
+      { detail: [{ loc: ["body", "name"], msg: "Field required" }] },
+      "The request is not valid. Check the form and try again.",
+    ],
+    [
+      "an HTML page of the proxy for a large body",
+      413,
+      "<html>413 Request Entity Too Large</html>",
+      "What you sent is too large. Send a smaller file or a shorter text.",
+    ],
+    [
+      "an HTML page of the proxy for too many requests",
+      429,
+      "<html>429 Too Many Requests</html>",
+      "Too many attempts. Please wait a moment and try again.",
+    ],
+  ])(
+    "shows the message of the status for %s",
+    (_label, status, body, message) => {
+      const response = toErrorResponse(failedWith(status, body), "Fallback");
+
+      expect(response.errorCode).toBe(status);
+      expect(response.message).toBe(message);
+    },
+  );
 
   it.each([
     ["the network is down", "ERR_NETWORK"],
