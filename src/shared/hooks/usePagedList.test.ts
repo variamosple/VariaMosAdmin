@@ -72,6 +72,34 @@ describe("usePagedList", () => {
     expect(result.current.listState.error).toBe(SYSTEM_ERROR_MESSAGE);
   });
 
+  it("shows the error of the latest load, not of a slower one (FRS-06)", async () => {
+    let answerFirst = (_response: ResponseModel<string[]>) => {};
+    const query = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<ResponseModel<string[]>>((resolve) => {
+          answerFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(ok(["page 2"]));
+    const { result } = renderHook(() =>
+      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    );
+
+    let firstLoad: ReturnType<typeof result.current.loadData> | undefined;
+    act(() => {
+      firstLoad = result.current.loadData(new NameFilter(undefined, 1));
+    });
+    await act(() => result.current.loadData(new NameFilter(undefined, 2)));
+    answerFirst(failed("Page 1 timed out."));
+    await act(async () => {
+      await firstLoad;
+    });
+
+    expect(result.current.data).toEqual(["page 2"]);
+    expect(result.current.listState.error).toBeNull();
+  });
+
   it("tells a search from the full list, whatever the page", async () => {
     const { result } = renderHook(() =>
       usePagedList({

@@ -51,11 +51,14 @@ vi.mock("@variamosple/variamos-components", async () => {
       const [currentPage, setCurrentPage] = useState(1);
       const [totalPages, setTotalPages] = useState(1);
       const [isLoading, setIsLoading] = useState(false);
+      // As the library since 0.14: the error of the latest answer
+      const [error, setError] = useState<string | null>(null);
 
       const loadData = useCallback(
         async (filter: F) => {
           setIsLoading(true);
           const response = await queryFunction(filter);
+          setError(response.errorCode ? response.message || null : null);
           if (!response.errorCode) {
             setData(response.data ?? []);
             setTotalPages(1);
@@ -79,6 +82,7 @@ vi.mock("@variamosple/variamos-components", async () => {
         currentPage,
         loadData,
         isLoading,
+        error,
         totalPages,
         onPageChange,
       };

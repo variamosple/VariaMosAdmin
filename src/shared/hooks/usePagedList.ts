@@ -2,7 +2,7 @@ import {
   type ResponseModel,
   usePaginatedQuery,
 } from "@variamosple/variamos-components";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import type { PagedModel } from "@/shared/domain/Entity/PagedModel";
 
@@ -30,9 +30,11 @@ const isFilterApplied = (filter: object | null | undefined) =>
   );
 
 /**
- * usePaginatedQuery, plus the error of the last load, which the library
- * hook does not keep (UX-23), and a retry of that load. The query function
- * must be stable (a module function): it is a dependency.
+ * usePaginatedQuery, plus a retry of the last load and the state a list
+ * table reads (UX-23). The error is the library's (0.14): that of the
+ * latest request only, never of a slower one answered after it (FRS-06).
+ * The query function must be stable (a module function): it is a
+ * dependency.
  */
 export const usePagedList = <Filter extends PagedModel, Item>({
   queryFunction,
@@ -41,13 +43,14 @@ export const usePagedList = <Filter extends PagedModel, Item>({
   queryFunction: (filter: Filter) => Promise<ResponseModel<Item[]>>;
   initialFilter: Filter;
 }) => {
-  const [error, setError] = useState<string | null>(null);
+  // A failure without a message gets the one of the admin, not the
+  // library's
   const query = useCallback(
     (nextFilter: Filter) =>
       queryFunction(nextFilter).then((response) => {
-        setError(
-          response.errorCode ? response.message || SYSTEM_ERROR_MESSAGE : null,
-        );
+        if (response.errorCode && !response.message) {
+          response.message = SYSTEM_ERROR_MESSAGE;
+        }
         return response;
       }),
     [queryFunction],
@@ -57,6 +60,8 @@ export const usePagedList = <Filter extends PagedModel, Item>({
     initialFilter,
   });
   const { filter, loadData, isLoading } = paged;
+  // A mocked library hook may leave it out
+  const error = paged.error ?? null;
 
   const onRetry = useCallback(() => {
     if (filter) {
