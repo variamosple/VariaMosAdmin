@@ -47,7 +47,9 @@ export interface AnnouncementModalProps {
 type Audience = "broadcast" | "role";
 
 // The roles an announcement may go to, loaded when first needed: most
-// announcements go to the whole site
+// announcements go to the whole site. One load each time "Some roles" is
+// chosen: after a failure only Retry loads again, else a refused or broken
+// read was asked again at once, without end (FRS-01)
 const useAnnouncementRoles = (audience: Audience) => {
   const {
     items: roles,
@@ -56,12 +58,17 @@ const useAnnouncementRoles = (audience: Audience) => {
     error,
     load,
   } = useLoadedList(queryRoleChoices, "The roles could not be loaded.");
+  const askedRef = useRef(false);
 
   useEffect(() => {
-    if (audience === "role" && roles.length === 0 && !loading) {
-      void load();
+    if (audience !== "role") {
+      askedRef.current = false;
+      return;
     }
-  }, [audience, roles.length, loading, load]);
+    if (askedRef.current || roles.length > 0) return;
+    askedRef.current = true;
+    void load();
+  }, [audience, roles.length, load]);
 
   return { roles, total, loading, error, load };
 };

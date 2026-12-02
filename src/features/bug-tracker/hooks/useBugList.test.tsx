@@ -536,4 +536,113 @@ describe("useBugList Hook", () => {
       });
     });
   });
+
+  describe("latest request only (FEA-04, FEA-05)", () => {
+    const at =
+      (entry: string) =>
+      ({ children }: { children: ReactNode }) => (
+        <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>
+      );
+    const localBug = {
+      id: "local-1",
+      title: "Local Bug",
+      description: "Desc",
+      priority: "medium",
+      category: "frontend",
+      status: "pending",
+    } as Bug;
+    // An answer held until the test lets it go
+    const held = () => {
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { gate, release };
+    };
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 30);
+        });
+      });
+
+    it("keeps the tab asked last when the earlier load answers after it", async () => {
+      const github = held();
+      server.use(
+        http.get(apiTarget("/bugs"), async () => {
+          await github.gate;
+          // No bug left: the late answer would move the address back to
+          // the first page of the github tab
+          return HttpResponse.json({ data: [], totalCount: 0 });
+        }),
+        http.get(apiTarget("/bugs/local"), () =>
+          HttpResponse.json({ data: [localBug], totalCount: 1 }),
+        ),
+      );
+      const { result } = renderHook(() => useBugList(), {
+        wrapper: at("/bugs?page=3"),
+      });
+
+      act(() => result.current.setActiveTab("local"));
+      await waitFor(() => expect(result.current.bugs).toEqual([localBug]));
+
+      github.release();
+      await settle();
+
+      expect(result.current.activeTab).toBe("local");
+      expect(result.current.bugs).toEqual([localBug]);
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it("shows only the notes of the bug opened last", async () => {
+      const first = held();
+      server.use(
+        http.get(apiTarget("/bugs/:bugId/notes"), async ({ params }) => {
+          const bugId = String(params.bugId);
+          // B fails; C answers only once released
+          if (bugId === "B") {
+            return HttpResponse.json(
+              { errorCode: "SYSTEM_ERROR", message: "Down" },
+              { status: 500 },
+            );
+          }
+          if (bugId === "C") await first.gate;
+          return HttpResponse.json({
+            data: [
+              {
+                id: bugId.charCodeAt(0),
+                body: `Note of ${bugId}`,
+                createdAt: "2026-12-01",
+              },
+            ],
+          });
+        }),
+      );
+      const { result } = renderHook(() => useBugList(), {
+        wrapper: MemoryRouter,
+      });
+
+      await act(() => result.current.openNotes("A"));
+      expect(result.current.notes.map((n) => n.comment)).toEqual(["Note of A"]);
+
+      // B fails: none of the notes of A stay, and the failure is the
+      // modal's, not the list's
+      await act(() => result.current.openNotes("B"));
+      expect(result.current.notes).toEqual([]);
+      expect(result.current.notesError).toBe(SYSTEM_ERROR_MESSAGE);
+      expect(result.current.error).toBeNull();
+
+      // C answers after D, opened later: D stays
+      let readOfC: Promise<void> = Promise.resolve();
+      act(() => {
+        readOfC = result.current.openNotes("C");
+      });
+      await act(() => result.current.openNotes("D"));
+      first.release();
+      await act(() => readOfC);
+      expect(result.current.notes.map((n) => n.comment)).toEqual(["Note of D"]);
+      expect(result.current.notesError).toBeNull();
+      expect(result.current.isLoadingNotes).toBe(false);
+    });
+  });
 });

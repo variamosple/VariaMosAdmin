@@ -53,10 +53,9 @@ export const parseResponse = <T>(
 ): ResponseModel<T> => {
   const envelope = errorEnvelope.safeParse(body);
   if (!envelope.success) return invalid(envelope.error, failureMessage);
-  if (
-    envelope.data.errorCode !== null &&
-    envelope.data.errorCode !== undefined
-  ) {
+  // The same test as every caller (`if (response.errorCode)`): a 0 or an
+  // empty code is no error, so its data is checked too (FRS-11)
+  if (envelope.data.errorCode) {
     return Object.assign(new ResponseModel<T>(), envelope.data);
   }
 

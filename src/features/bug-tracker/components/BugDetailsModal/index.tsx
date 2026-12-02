@@ -52,6 +52,8 @@ export interface BugDetailsModalProps {
   assignableUsers: BugUserRef[];
   notes: BugStatusLog[];
   isLoadingNotes: boolean;
+  /** Why the notes of this bug could not be read. */
+  notesError: string | null;
   draft: BugNoteDraft;
   onSaveAssignees: (
     bug: Bug,
@@ -111,11 +113,15 @@ const BugEditForms: FC<BugEditFormsProps> = (props) => {
 };
 
 const BugDiscussion: FC<BugDetailsProps> = (props) => {
-  const { bug, canUpdate, notes, isLoadingNotes, draft } = props;
+  const { bug, canUpdate, notes, isLoadingNotes, notesError, draft } = props;
   return (
     <div className="mb-3">
       <h5 className="mb-3">Comments & Audit Logs</h5>
-      <BugNoteList notes={notes} isLoading={isLoadingNotes} />
+      <BugNoteList
+        notes={notes}
+        isLoading={isLoadingNotes}
+        error={notesError}
+      />
       {bug.status === "pending" ? null : (
         <Alert variant="warning" className="m-0 py-2 small">
           This discussion is closed. Please use GitHub to communicate.

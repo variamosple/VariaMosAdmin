@@ -126,10 +126,16 @@ const CommentNote: FC<{ note: BugStatusLog }> = ({ note }) => (
 interface BugNoteListProps {
   notes: BugStatusLog[];
   isLoading: boolean;
+  /** Why the notes could not be read: not the same as no notes. */
+  error: string | null;
 }
 
 /** The comments and audit notes of a bug, oldest first. */
-export const BugNoteList: FC<BugNoteListProps> = ({ notes, isLoading }) => {
+export const BugNoteList: FC<BugNoteListProps> = ({
+  notes,
+  isLoading,
+  error,
+}) => {
   if (isLoading) {
     return (
       <div className="d-flex align-items-center py-2">
@@ -141,6 +147,13 @@ export const BugNoteList: FC<BugNoteListProps> = ({ notes, isLoading }) => {
         />
         <span className="text-muted small">Loading notes...</span>
       </div>
+    );
+  }
+  if (error) {
+    return (
+      <Alert variant="danger" className="py-2 small">
+        {error}
+      </Alert>
     );
   }
   if (notes.length === 0) {

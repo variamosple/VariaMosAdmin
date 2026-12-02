@@ -4,6 +4,8 @@ import type { Bug, BugUserRef } from "../domain/Bug";
 /** What the details of a bug use from the bug list. */
 export interface BugDetailsActions {
   fetchNotes: (bugId: string) => Promise<void>;
+  /** Empties the notes of the last bug, then reads those of this one. */
+  openNotes: (bugId: string) => Promise<void>;
   handleAddNote: (bugId: string, body: string) => Promise<string | null>;
   handleSetAssignees: (
     bugId: string,
@@ -30,8 +32,13 @@ export interface BugNoteDraft {
  * made from it (assignees, status), which the window shows at once.
  */
 export const useBugDetails = (actions: BugDetailsActions) => {
-  const { fetchNotes, handleAddNote, handleSetAssignees, handleChangeStatus } =
-    actions;
+  const {
+    fetchNotes,
+    openNotes,
+    handleAddNote,
+    handleSetAssignees,
+    handleChangeStatus,
+  } = actions;
   const [bug, setBug] = useState<Bug | null>(null);
   const [body, setBody] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,7 +48,7 @@ export const useBugDetails = (actions: BugDetailsActions) => {
     setBug(shown);
     setError(null);
     if (shown?.id) {
-      void fetchNotes(shown.id);
+      void openNotes(shown.id);
     }
   };
 

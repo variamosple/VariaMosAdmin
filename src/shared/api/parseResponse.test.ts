@@ -86,6 +86,23 @@ describe("parseResponse (EV-97 lot 6c)", () => {
     expect(response.errorCode).toBe(500);
   });
 
+  it.each([
+    ["0", 0],
+    ["an empty string", ""],
+  ])(
+    "checks the data when errorCode is %s, read as no error by the callers (FRS-11)",
+    (_label, errorCode) => {
+      const response = parseResponse(
+        countSchema,
+        { errorCode, data: { count: "1" } },
+        FAILURE,
+      );
+
+      expect(response.errorCode).toBe(500);
+      expect(response.message).toBe(FAILURE);
+    },
+  );
+
   it("accepts a null data where none is expected", () => {
     expect(
       parseResponse(noData, { data: null }, FAILURE).errorCode,

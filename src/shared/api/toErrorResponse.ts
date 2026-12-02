@@ -2,7 +2,6 @@ import { ResponseModel } from "@variamosple/variamos-components";
 import axios from "axios";
 import {
   errorMessageOf,
-  SYSTEM_ERROR_MESSAGE,
   sessionRefusedMessage,
   UNREACHABLE_MESSAGE,
 } from "./errorMessages";
@@ -28,11 +27,26 @@ const isErrorBody = (
   !Array.isArray(data) &&
   ("errorCode" in data || "message" in data);
 
-// No body written by the service: unreachable, or failed on its side
-const unansweredMessage = (status: number | undefined) =>
+// The text of an error from FastAPI ({"detail": "..."}). Its validation
+// errors are a list, not a text for the user: the status speaks for them
+const detailOf = (data: object | string | null | undefined) =>
+  typeof data === "object" &&
+  data !== null &&
+  "detail" in data &&
+  typeof data.detail === "string"
+    ? data.detail
+    : undefined;
+
+// No envelope of the admin API: unreachable, or the message of the status,
+// as for a body with only a code; an HTML page of the proxy (413, 429) or
+// the detail of FastAPI is no longer "contact the administrator" (FRS-04)
+const unansweredMessage = (
+  status: number | undefined,
+  data: object | string | null | undefined,
+) =>
   !status || PROXY_STATUSES.has(status)
     ? UNREACHABLE_MESSAGE
-    : SYSTEM_ERROR_MESSAGE;
+    : errorMessageOf(status, undefined, detailOf(data));
 
 /**
  * The ResponseModel for a failed request. Its errorCode is always set, so a
@@ -66,6 +80,6 @@ export const toErrorResponse = <T = Record<string, never>>(
 
   return new ResponseModel<T>("BACK-ERROR").withError(
     status ?? UNREACHABLE_ERROR_CODE,
-    sessionRefused ? sessionRefusedMessage() : unansweredMessage(status),
+    sessionRefused ? sessionRefusedMessage() : unansweredMessage(status, data),
   );
 };

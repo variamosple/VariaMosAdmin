@@ -314,6 +314,7 @@ const BugListPageComponent: FC = () => {
         assignableUsers={assignableUsers}
         notes={bugList.notes}
         isLoadingNotes={bugList.isLoadingNotes}
+        notesError={bugList.notesError}
         draft={details.draft}
         onSaveAssignees={details.saveAssignees}
         onChangeStatus={details.changeStatus}
