@@ -4,6 +4,8 @@ import { server } from "@/shared/tests/mocks/server";
 import { LanguagesFilter } from "../domain/Entity/LanguageFilter";
 import {
   deleteLanguage,
+  LANGUAGE_ID_REFUSED,
+  LANGUAGE_NAME_REQUIRED,
   queryLanguages,
   updateLanguage,
 } from "./LanguageRepository";
@@ -61,7 +63,11 @@ describe("LanguageRepository (EV-97, services of the other teams)", () => {
       ),
     );
 
-    const response = await updateLanguage({ id: 7, name: "Renamed" });
+    const response = await updateLanguage({
+      id: 7,
+      name: "Renamed",
+      stateAccept: "ACTIVE",
+    });
 
     expect(response.data?.name).toBe("Renamed");
   });
@@ -85,12 +91,36 @@ describe("LanguageRepository (EV-97, services of the other teams)", () => {
 
     const responses = await Promise.all([
       queryLanguages(new LanguagesFilter()),
-      updateLanguage({ id: 7 }),
+      updateLanguage({ id: 7, name: "UML", stateAccept: "ACTIVE" }),
       deleteLanguage(7),
     ]);
 
     for (const response of responses) {
       expect(response.errorCode).toBeTruthy();
     }
+  });
+
+  it("never sends what stops the languages service (FEB-03)", async () => {
+    const sent = vi.fn();
+    server.use(
+      http.all(languagesApi("/v1/admin/languages*"), () => {
+        sent();
+        return HttpResponse.json({});
+      }),
+    );
+
+    const answers = await Promise.all([
+      deleteLanguage(Number.NaN),
+      updateLanguage({ id: 1.5, name: "UML", stateAccept: "ACTIVE" }),
+      updateLanguage({ id: 7, name: "  ", stateAccept: "ACTIVE" }),
+      updateLanguage({ id: 7, name: "UML" }),
+    ]);
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(answers.map((answer) => answer.errorCode)).toEqual([
+      400, 400, 400, 400,
+    ]);
+    expect(answers[0]?.message).toBe(LANGUAGE_ID_REFUSED);
+    expect(answers[2]?.message).toBe(LANGUAGE_NAME_REQUIRED);
   });
 });

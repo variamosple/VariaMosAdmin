@@ -21,6 +21,7 @@ import {
 import type { Model } from "@/features/model-management/domain/Entity/Model";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
+import { NAME_MAX_LENGTH, nameRules } from "@/shared/domain/NameRules";
 import { useFormHoldsInput } from "@/shared/hooks/useFormHoldsInput";
 
 interface ModelFormFields extends Omit<Model, "isPublic" | "languageId"> {
@@ -42,6 +43,9 @@ export interface ModelFormModalProps {
   onProjectSearch?: (name: string) => void;
   /** Searches the languages by name on the server */
   onLanguageSearch?: (name: string) => void;
+  /** Why the projects or the languages could not be read (FEB-11) */
+  projectsError?: string | null;
+  languagesError?: string | null;
 }
 
 // Pause in the typing before the server is asked
@@ -277,7 +281,8 @@ const NameField: FC<{
       type="text"
       className="form-control"
       placeholder="Model name"
-      {...register("name", { required: "Model name is required" })}
+      maxLength={NAME_MAX_LENGTH}
+      {...register("name", nameRules("Model"))}
       isInvalid={Boolean(error)}
     />
     <Form.Control.Feedback type="invalid">{error}</Form.Control.Feedback>
@@ -321,6 +326,8 @@ const ModelFormModalDialog: FC<ModelFormModalProps> = ({
   languages = NO_LANGUAGES,
   onProjectSearch,
   onLanguageSearch,
+  projectsError,
+  languagesError,
 }) => {
   const project = usePicker(defaultValue?.projectId, onProjectSearch);
   const language = usePicker(defaultValue?.languageId, onLanguageSearch);
@@ -397,7 +404,7 @@ const ModelFormModalDialog: FC<ModelFormModalProps> = ({
                 project.pick(item.id, item.name);
                 setValue("projectId", item.id, PICKED);
               }}
-              emptyText="No projects found"
+              emptyText={projectsError ?? "No projects found"}
               error={errors.projectId?.message}
               registration={register("projectId", {
                 required: "Project is required",
@@ -417,7 +424,7 @@ const ModelFormModalDialog: FC<ModelFormModalProps> = ({
               language.pick(item.id, item.name);
               setValue("languageId", item.id, PICKED);
             }}
-            emptyText="No languages found"
+            emptyText={languagesError ?? "No languages found"}
             error={errors.languageId?.message}
             registration={register("languageId", {
               required: "Language is required",

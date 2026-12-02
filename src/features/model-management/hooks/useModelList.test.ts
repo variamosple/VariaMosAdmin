@@ -4,7 +4,9 @@ import {
   usePaginatedQuery,
 } from "@variamosple/variamos-components";
 import { MemoryRouter } from "react-router-dom";
+import * as LanguageRepository from "@/features/language-management/api/LanguageRepository";
 import type { Model } from "@/features/model-management/domain/Entity/Model";
+import * as ProjectRepository from "@/features/project-management/api/ProjectRepository";
 import * as ModelRepository from "../api/ModelRepository";
 import { useModelList } from "./useModelList";
 
@@ -37,6 +39,13 @@ vi.mock("@variamosple/variamos-components", async () => {
     usePaginatedQuery: vi.fn(),
   };
 });
+
+type ProjectsAnswer = Awaited<
+  ReturnType<typeof ProjectRepository.queryProjects>
+>;
+type LanguagesAnswer = Awaited<
+  ReturnType<typeof LanguageRepository.queryLanguages>
+>;
 
 describe("useModelList Hook", () => {
   let updateModelSpy: import("vitest").MockInstance;
@@ -169,5 +178,96 @@ describe("useModelList Hook", () => {
       );
     });
     expect(mockPushToast).not.toHaveBeenCalled();
+  });
+
+  it("changes the visibility of the row read again, not of the old one (FEB-07)", async () => {
+    const querySpy = vi
+      .spyOn(ModelRepository, "queryModels")
+      .mockResolvedValue({
+        data: [
+          {
+            id: "1",
+            projectId: "p1",
+            name: "Renamed in the PLE",
+            isPublic: false,
+          },
+        ],
+      } as ResponseModel<Model[]>);
+    const { result } = renderHook(() => useModelList(), {
+      wrapper: MemoryRouter,
+    });
+
+    await act(() =>
+      result.current.onModelToggleVisibility({
+        id: "1",
+        projectId: "p1",
+        name: "Model One",
+        isPublic: false,
+      } as Model),
+    );
+
+    expect(updateModelSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Renamed in the PLE", isPublic: true }),
+    );
+    querySpy.mockRestore();
+  });
+
+  it("says why the projects of the form could not be read (FEB-11)", async () => {
+    const projectsSpy = vi
+      .spyOn(ProjectRepository, "queryProjects")
+      .mockResolvedValue({
+        errorCode: 403,
+        message: "You may not read the projects.",
+      } as ProjectsAnswer);
+    const languagesSpy = vi
+      .spyOn(LanguageRepository, "queryLanguages")
+      .mockResolvedValue({
+        data: [{ id: 1, name: "UML" }],
+      } as LanguagesAnswer);
+    const { result } = renderHook(() => useModelList(), {
+      wrapper: MemoryRouter,
+    });
+
+    await waitFor(() => {
+      expect(result.current.projectsError).toBe(
+        "You may not read the projects.",
+      );
+    });
+    expect(result.current.languages).toEqual([{ id: 1, name: "UML" }]);
+    expect(result.current.languagesError).toBeNull();
+    projectsSpy.mockRestore();
+    languagesSpy.mockRestore();
+  });
+
+  it("keeps the answer of the latest search of projects (FEB-11)", async () => {
+    let answerFirst: (value: ProjectsAnswer) => void = () => {};
+    const projectsSpy = vi
+      .spyOn(ProjectRepository, "queryProjects")
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        data: [{ id: "p2", name: "abc" }],
+      } as ProjectsAnswer);
+    const languagesSpy = vi
+      .spyOn(LanguageRepository, "queryLanguages")
+      .mockResolvedValue({ data: [{ id: 1, name: "UML" }] } as LanguagesAnswer);
+    const { result } = renderHook(() => useModelList(), {
+      wrapper: MemoryRouter,
+    });
+
+    act(() => result.current.searchProjects("abc"));
+    await waitFor(() => {
+      expect(result.current.projects).toEqual([{ id: "p2", name: "abc" }]);
+    });
+    await act(async () => {
+      answerFirst({ data: [{ id: "p1", name: "ab" }] } as ProjectsAnswer);
+    });
+
+    expect(result.current.projects).toEqual([{ id: "p2", name: "abc" }]);
+    projectsSpy.mockRestore();
+    languagesSpy.mockRestore();
   });
 });

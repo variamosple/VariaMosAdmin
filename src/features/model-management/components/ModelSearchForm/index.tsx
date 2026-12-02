@@ -48,7 +48,9 @@ const BOOLEAN_CHOICES = new Map([
 const DELETED_CHOICES = new Map([
   ["all", { isDeleted: undefined, includeDeleted: true }],
   ["true", { isDeleted: true, includeDeleted: true }],
-  ["false", { isDeleted: false, includeDeleted: false }],
+  // The default of the service: sent as nothing, so that it is no filter
+  // in the address nor for "No models yet." (FEB-16)
+  ["false", { isDeleted: undefined, includeDeleted: undefined }],
 ]);
 
 const filterOf = (data: ModelSearchFormFields) =>

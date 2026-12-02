@@ -29,6 +29,14 @@ describe("modelSchema (EV-97, services of the other teams)", () => {
     expect(parsed?.owners?.[0]?.email).toBe("ana@example.com");
   });
 
+  it("reads a model stored without a name or a project, not a failed page (FEB-09)", () => {
+    const parsed = modelSchema.parse({ ...model, name: null, projectId: null });
+    expect(parsed.name).toBe("");
+    expect(parsed.projectId).toBe("");
+    const { name: _name, ...withoutName } = model;
+    expect(modelSchema.parse(withoutName).name).toBe("");
+  });
+
   it("reads a language id sent as text as a number", () => {
     expect(modelSchema.parse({ ...model, languageId: "399" }).languageId).toBe(
       399,
@@ -50,11 +58,9 @@ describe("modelSchema (EV-97, services of the other teams)", () => {
     expect(parsed.owners?.[0]?.name).toBe("");
   });
 
-  it("refuses a model without its project or its name", () => {
-    expect(modelSchema.safeParse({ ...model, projectId: null }).success).toBe(
-      false,
-    );
-    expect(modelSchema.safeParse({ ...model, name: undefined }).success).toBe(
+  it("refuses a model whose fields have another type", () => {
+    expect(modelSchema.safeParse({ ...model, name: 12 }).success).toBe(false);
+    expect(modelSchema.safeParse({ ...model, isDeleted: "no" }).success).toBe(
       false,
     );
   });

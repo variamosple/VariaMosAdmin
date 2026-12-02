@@ -12,6 +12,16 @@ const absent = <T>(schema: z.ZodMiniType<T>) =>
     z.transform((value) => value ?? undefined),
   );
 
+// vms_projects writes the date in UTC and sends it without its
+// offset: read as UTC, not as a time of the browser (FEB-15)
+const NO_OFFSET = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+const utcDateTime = z.pipe(
+  optionalText,
+  z.transform((value) =>
+    value !== undefined && NO_OFFSET.test(value) ? `${value}Z` : value,
+  ),
+);
+
 const ownerSchema = z.looseObject({
   id: optionalText,
   name: optionalText,
@@ -27,8 +37,7 @@ export const projectSchema: z.ZodMiniType<Project> = z.looseObject({
   description: optionalText,
   author: optionalText,
   source: optionalText,
-  // A datetime without a time zone in vms_projects: kept as sent
-  date: optionalText,
+  date: utcDateTime,
   template: absent(z.boolean()),
   project: absent(
     z.custom<NonNullable<Project["project"]>>(

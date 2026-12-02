@@ -82,6 +82,32 @@ describe("AccountMfaSection", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("says when its state cannot be read, and reads it again (FEB-11)", async () => {
+    let reads = 0;
+    server.use(
+      http.get(apiTarget("/v1/users/user-2/mfa"), () => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json(
+              { errorCode: 500, message: "Internal server error" },
+              { status: 500 },
+            )
+          : HttpResponse.json({ data: { enabled: false } });
+      }),
+    );
+    signedInAs("admin-1", [RESET_MFA_PERMISSION]);
+    render(<AccountMfaSection userId="user-2" />);
+
+    expect(
+      await screen.findByRole("region", { name: "Two-factor authentication" }),
+    ).toHaveTextContent(/Retry/);
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(
+      await screen.findByText("This user has not turned it on."),
+    ).toBeInTheDocument();
+  });
+
   it("turns it off after a confirmation, and tells the result", async () => {
     const state = mfaServer(true);
     signedInAs("admin-1", [RESET_MFA_PERMISSION]);

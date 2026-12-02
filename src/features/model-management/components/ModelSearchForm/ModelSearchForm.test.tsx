@@ -121,6 +121,11 @@ describe("ModelSearchForm Component", () => {
         expect.objectContaining({ name: "AB" }),
       );
     });
+    // "Not deleted", the default of the service, is no filter (FEB-16)
+    expect(mockOnSubmit.mock.lastCall?.[0]).toMatchObject({
+      isDeleted: undefined,
+      includeDeleted: undefined,
+    });
   });
 
   it("starts from the search of the address (UX-26)", () => {

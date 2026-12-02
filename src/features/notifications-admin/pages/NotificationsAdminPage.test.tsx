@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   hasUnsavedInput,
@@ -25,7 +25,9 @@ vi.mock("@/features/role-management/api/RoleRepository", () => ({
   queryRoleChoices: vi.fn(),
 }));
 
-vi.mock("../api/NotificationsAdminRepository", () => ({
+// The bounds stay those of the module
+vi.mock("../api/NotificationsAdminRepository", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   countNotificationRecipients: vi.fn(),
   dispatchNotification: vi.fn(),
 }));
@@ -266,6 +268,30 @@ describe("NotificationsAdminPage Component Tests", () => {
         screen.getByText("Notifications dispatched successfully!"),
       ).toBeInTheDocument();
     });
+  });
+
+  it("bounds the texts as the notification service does (FEA-13)", async () => {
+    render(<NotificationsAdminPage />);
+
+    const titleInput = await screen.findByLabelText("Notification Title");
+    const bodyInput = screen.getByLabelText("Message Body");
+    expect(titleInput).toHaveAttribute("maxlength", "1000");
+    expect(bodyInput).toHaveAttribute("maxlength", "10000");
+    expect(bodyInput).toHaveAccessibleDescription("0 / 10,000 characters");
+
+    // A longer text set without typing, as a script could
+    await userEvent.type(titleInput, "Maintenance");
+    fireEvent.change(bodyInput, { target: { value: "a".repeat(10_001) } });
+    expect(bodyInput).toHaveAccessibleDescription("10,001 / 10,000 characters");
+    await userEvent.click(screen.getByRole("button", { name: /Dispatch/i }));
+
+    expect(
+      await screen.findByText(
+        "The message may hold 10,000 characters at most.",
+      ),
+    ).toBeInTheDocument();
+    expect(countNotificationRecipients).not.toHaveBeenCalled();
+    expect(dispatchNotification).not.toHaveBeenCalled();
   });
 
   it("shows the message of a failed dispatch", async () => {

@@ -12,6 +12,7 @@ import {
 import { ContactOwnerModal } from "@/shared/components/ContactOwnerModal";
 import { DateTime } from "@/shared/components/DateTime";
 import { IconButton } from "@/shared/components/IconButton";
+import { shownName } from "@/shared/constants";
 import { type Language, LanguageStatus } from "../../domain/Entity/Language";
 
 export interface LanguageRowProps {
@@ -37,6 +38,8 @@ const actionsOf = (language: Language) => {
   const isDeleted = language.stateAccept === LanguageStatus.DELETED;
 
   return {
+    // Editing a deleted language would bring it back unseen (FEB-21)
+    canEdit: !isDeleted,
     canDeactivate: isActive,
     canActivate: isDisabledOrPending,
     canDelete: !isActive && !isDeleted,
@@ -67,10 +70,11 @@ const LanguageActions: FC<LanguageActionsProps> = (props) => {
   const { language, show } = props;
   const { onLanguageEdit, onLanguageDeactivate } = props;
   const { onLanguageActivate, onLanguageDelete } = props;
-  const { canDeactivate, canActivate, canDelete } = actionsOf(language);
+  const { canEdit, canDeactivate, canActivate, canDelete } =
+    actionsOf(language);
   return (
     <ButtonGroup size="sm">
-      {onLanguageEdit ? (
+      {canEdit && onLanguageEdit ? (
         <IconButton
           variant="primary"
           onClick={() => onLanguageEdit(language)}
@@ -132,7 +136,7 @@ export const LanguageRowComponent: FC<LanguageRowProps> = (props) => {
   return (
     <>
       <tr>
-        <TruncatedCell text={language.name} />
+        <TruncatedCell text={shownName(language.name)} />
         <TruncatedCell text={language.type} />
         <TruncatedCell text={language.stateAccept} />
 
@@ -195,7 +199,7 @@ const LanguageDetails: FC<LanguageDetailsProps> = ({
           Name
         </Col>
 
-        <Col xs={10}>{language.name}</Col>
+        <Col xs={10}>{shownName(language.name)}</Col>
       </Row>
 
       <Row className="align-items-center mt-2">

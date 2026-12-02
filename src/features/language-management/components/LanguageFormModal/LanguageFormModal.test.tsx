@@ -98,4 +98,61 @@ describe("LanguageFormModal Component", () => {
     ).toBeInTheDocument();
     expect(mockOnSubmit).not.toHaveBeenCalled();
   });
+
+  it("refuses a name made of spaces, and sends the name trimmed (FEB-22)", async () => {
+    mockOnSubmit.mockResolvedValue(new ResponseModel("success"));
+    const user = userEvent.setup();
+    render(
+      <LanguageFormModal
+        modalTitle="Create Language"
+        showModal={true}
+        onClose={mockOnClose}
+        onLanguageSubmit={mockOnSubmit}
+        isLoading={false}
+      />,
+    );
+    const nameInput = screen.getByPlaceholderText("Language name");
+
+    await user.type(nameInput, "   ");
+    await user.click(screen.getByText("Edit Language"));
+    expect(
+      await screen.findByText("Language name is required"),
+    ).toBeInTheDocument();
+    expect(mockOnSubmit).not.toHaveBeenCalled();
+
+    await user.type(nameInput, "DSL ");
+    await user.click(screen.getByText("Edit Language"));
+    await waitFor(() => {
+      expect(mockOnSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "DSL" }),
+      );
+    });
+  });
+
+  it("keeps a state the menu does not offer, such as a draft (FEB-21)", async () => {
+    mockOnSubmit.mockResolvedValue(new ResponseModel("success"));
+    const user = userEvent.setup();
+    render(
+      <LanguageFormModal
+        modalTitle="Edit Language"
+        showModal={true}
+        onClose={mockOnClose}
+        defaultValue={{ id: 3, name: "DSL", stateAccept: "REQUEST_CHANGES" }}
+        onLanguageSubmit={mockOnSubmit}
+        isLoading={false}
+      />,
+    );
+
+    expect(screen.getByLabelText("State")).toHaveValue("REQUEST_CHANGES");
+    expect(
+      screen.getByRole("option", { name: "Request changes (current)" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit Language" }));
+    await waitFor(() => {
+      expect(mockOnSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ stateAccept: "REQUEST_CHANGES" }),
+      );
+    });
+  });
 });

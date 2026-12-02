@@ -80,10 +80,9 @@ export const ProjectSearchForm: FC<ProjectSearchFormProps> = ({
       } else if (isDeleted === "true") {
         deleted = true;
         includeDeleted = true;
-      } else if (isDeleted === "false") {
-        deleted = false;
-        includeDeleted = false;
       }
+      // "false" is the default of the service: sent as nothing, so that it
+      // is no filter in the address nor for "No projects yet." (FEB-16)
 
       onSubmit(
         new ProjectsFilter({

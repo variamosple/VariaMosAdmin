@@ -456,6 +456,89 @@ describe("BugApprovalModal Component", () => {
         />,
       );
 
+    it("reads the list again after an attachment changed, even on cancel (FEA-17)", async () => {
+      const onAttachmentsChanged = vi.fn();
+      render(
+        <BugApprovalModal
+          show={true}
+          bug={sampleBug}
+          onHide={mockOnHide}
+          onAttachmentsChanged={onAttachmentsChanged}
+          onConfirmApprove={mockOnConfirmApprove}
+          repos={sampleRepos}
+          categories={sampleCategories}
+        />,
+      );
+      await userEvent.upload(
+        screen.getByLabelText(/Add attachment/i),
+        new File(["foo"], "att2.png", { type: "image/png" }),
+      );
+      await screen.findByText("att2.png (image/png)");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(onAttachmentsChanged).toHaveBeenCalledOnce();
+      expect(mockOnHide).toHaveBeenCalledOnce();
+    });
+
+    it("does not read the list again when no attachment changed", async () => {
+      const onAttachmentsChanged = vi.fn();
+      render(
+        <BugApprovalModal
+          show={true}
+          bug={sampleBug}
+          onHide={mockOnHide}
+          onAttachmentsChanged={onAttachmentsChanged}
+          onConfirmApprove={mockOnConfirmApprove}
+          repos={sampleRepos}
+          categories={sampleCategories}
+        />,
+      );
+      await screen.findByDisplayValue("Old Title");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(onAttachmentsChanged).not.toHaveBeenCalled();
+    });
+
+    it("refuses a file the service refuses, without sending it (FEA-18)", async () => {
+      renderOpen();
+      const input = screen.getByLabelText(/Add attachment/i);
+      expect(input).toHaveAttribute("accept", expect.stringContaining(".pdf"));
+
+      // The picker may still offer every file
+      await userEvent.upload(
+        input,
+        new File(["foo"], "notes.docx", { type: "application/zip" }),
+        { applyAccept: false },
+      );
+
+      expect(
+        await screen.findByText(
+          "Unsupported file type. Allowed: PNG, JPEG, GIF, WebP, PDF, TXT, LOG.",
+        ),
+      ).toBeInTheDocument();
+      expect(uploadAttachmentParams).toEqual([]);
+    });
+
+    it("bounds the title as the report form does (FEA-18)", async () => {
+      renderOpen();
+      expect(await screen.findByDisplayValue("Old Title")).toBeInTheDocument();
+      const title = screen.getByLabelText("Title *");
+      fireEvent.change(title, { target: { value: "t".repeat(101) } });
+      fireEvent.change(screen.getByLabelText(/Description/), {
+        target: { value: "Steps" },
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: /Approve|Publish|Create/i }),
+      );
+
+      expect(
+        await screen.findByText("Title must not exceed 100 characters"),
+      ).toBeInTheDocument();
+      expect(mockOnConfirmApprove).not.toHaveBeenCalled();
+    });
+
     it("closes at once when the review is unchanged", async () => {
       renderOpen();
       await screen.findByDisplayValue("Old Title");
