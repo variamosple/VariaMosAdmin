@@ -99,6 +99,36 @@ describe("AnnouncementModal (EV-115 lot A)", () => {
     );
   });
 
+  it("reads the roles once when the read fails, and again only on Retry (FRS-01)", async () => {
+    const refused = new ResponseModel<Role[]>("roles").withError(
+      403,
+      "You do not have permission to do this.",
+    );
+    const query = vi
+      .spyOn(RoleRepository, "queryRoleChoices")
+      .mockResolvedValue(refused);
+    const user = userEvent.setup();
+    render(<AnnouncementModal announcement={ANNOUNCEMENT} onClose={vi.fn()} />);
+
+    await user.click(screen.getByLabelText("Some roles"));
+
+    expect(
+      await screen.findByText("You do not have permission to do this."),
+    ).toBeInTheDocument();
+    // Time for a loop to show: the failed read was asked again at once
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(query).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the dialog open with the reason when the dispatch fails", async () => {
     vi.spyOn(
       NotificationsAdminRepository,
