@@ -178,7 +178,71 @@ describe("MetricsPage", () => {
 
     render(<MetricsPage />);
 
-    await waitFor(() => expect(zones).toContain("Pacific/Auckland"));
-    expect(zones.at(-1)).toBe("Pacific/Auckland");
+    // One request, once the zone is read: none in the browser's first (FEA-06)
+    await waitFor(() => expect(zones).toEqual(["Pacific/Auckland"]));
+    expect(
+      await screen.findByText(/Days in UTC, hours in Pacific\/Auckland\./),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the latest period asked, not a slower answer (FEA-06)", async () => {
+    let releaseFirst: () => void = () => {};
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let calls = 0;
+    server.use(
+      http.get("*/v1/metrics", async () => {
+        calls += 1;
+        if (calls === 1) {
+          await firstHeld;
+          return HttpResponse.json({
+            data: [{ ...METRICS[2], title: "Visits of the 30 days" }],
+          });
+        }
+        return HttpResponse.json({ data: METRICS });
+      }),
+    );
+
+    render(<MetricsPage />);
+    await waitFor(() => expect(calls).toBe(1));
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "12 months" }));
+    expect(await screen.findByText("Over the period")).toBeInTheDocument();
+    releaseFirst();
+
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(screen.getByTestId("time-chart")).toHaveTextContent(
+      "Visits and visitors",
+    );
+    expect(screen.queryByText("Visits of the 30 days")).toBeNull();
+  });
+
+  it("leaves no chart of the previous period under a failed one (FEA-06)", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/v1/metrics", () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ data: METRICS })
+          : HttpResponse.json(
+              { errorCode: 500, message: "Internal server error" },
+              { status: 500 },
+            );
+      }),
+    );
+
+    render(<MetricsPage />);
+    expect(await screen.findByTestId("time-chart")).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "12 months" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Retry" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("time-chart")).toBeNull();
+    expect(screen.queryByText("Over the period")).toBeNull();
   });
 });

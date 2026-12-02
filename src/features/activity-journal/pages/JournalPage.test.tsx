@@ -189,6 +189,28 @@ describe("Journal page (T-24 lot 3)", () => {
     );
   });
 
+  it("reads the period in the zone of My account, To with its minute (FEA-16)", async () => {
+    const user = userEvent.setup();
+    const requests = serveJournals();
+    server.use(
+      http.get("*/auth/my-account/preferences", () =>
+        HttpResponse.json({
+          data: { timeZone: "America/Bogota", updatedAt: null },
+        }),
+      ),
+    );
+    render(<JournalPage />);
+    await screen.findByText("In America/Bogota");
+
+    await user.type(screen.getByLabelText("From"), "2026-10-01T08:30");
+    await user.type(screen.getByLabelText("To"), "2026-10-01T10:30");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]?.params.get("from")).toBe("2026-10-01T13:30:00.000Z");
+    expect(requests[1]?.params.get("to")).toBe("2026-10-01T15:30:59.999Z");
+  });
+
   it("reads the next page", async () => {
     const user = userEvent.setup();
     const requests = serveJournals([activityEntry()], 120);

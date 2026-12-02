@@ -3,7 +3,9 @@ interface ChartDataItem {
   [key: string]: string | number;
 }
 
-type GeoChartData = Record<string, [string, number][]>;
+// By year, a country code and its visits; a null code is a country not
+// known (variamos_ms_admin contract, EV-147)
+export type GeoChartData = Record<string, [string | null, number][]>;
 
 type MetricData = ChartDataItem[] | GeoChartData;
 

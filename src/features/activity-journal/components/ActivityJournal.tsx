@@ -2,6 +2,7 @@ import { type FC, Fragment, useState } from "react";
 import { Button, Col, Form, Row, Table } from "react-bootstrap";
 import { useForm } from "react-hook-form";
 import { DateTime } from "@/shared/components/DateTime";
+import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryActivityLogs } from "../api/JournalRepository";
 import {
   ACTIVITY_ACTIONS,
@@ -54,13 +55,15 @@ const EntryDetails: FC<{ entry: ActivityEntry }> = ({ entry }) => (
 /** Who did which administration operation, and with what result. */
 export const ActivityJournal: FC = () => {
   const journal = useJournal(queryActivityLogs, initialFilter);
+  // The dates in the zone of "My account", as the metrics (FEA-16)
+  const { timeZone } = useTimeZone();
   const { register, handleSubmit, reset } = useForm<ActivityFields>();
   const [opened, setOpened] = useState<string>();
 
   const onSubmit = (fields: ActivityFields) =>
     journal.search(
       new ActivityFilter({
-        ...commonFilterOf(fields),
+        ...commonFilterOf(fields, timeZone),
         action: fields.action || undefined,
         entityType: fields.entityType || undefined,
         entityId: fields.entityId?.trim() || undefined,
@@ -81,6 +84,7 @@ export const ActivityJournal: FC = () => {
             to={register("to")}
             user={register("user")}
             outcome={register("outcome")}
+            timeZone={timeZone}
           />
           <Col md={3}>
             <Form.Group controlId="activity-action">
@@ -135,7 +139,7 @@ export const ActivityJournal: FC = () => {
               <Fragment key={entry.id}>
                 <tr>
                   <td>
-                    <DateTime value={entry.occurredAt} />
+                    <DateTime value={entry.occurredAt} timeZone={timeZone} />
                   </td>
                   <td>{accountLabel(entry.actorId, entry.actor)}</td>
                   <td>{entry.action}</td>

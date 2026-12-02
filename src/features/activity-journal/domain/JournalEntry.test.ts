@@ -1,4 +1,9 @@
-import { AccessFilter, ActivityFilter } from "./JournalEntry";
+import {
+  ACTIVITY_ACTIONS,
+  AccessFilter,
+  ActivityFilter,
+  ENTITY_TYPES,
+} from "./JournalEntry";
 
 describe("journal filters", () => {
   it("start on the first page, 50 entries per page", () => {
@@ -14,5 +19,27 @@ describe("journal filters", () => {
 
     expect(activity).toMatchObject({ pageNumber: 3, pageSize: 50 });
     expect(access).toMatchObject({ pageNumber: 2, pageSize: 50 });
+  });
+});
+
+describe("the filters of the activity journal (FEA-08)", () => {
+  it("offer what variamos_ms_admin writes for settings and alerts", () => {
+    expect(ACTIVITY_ACTIONS).toEqual(
+      expect.arrayContaining([
+        "configuration.create",
+        "configuration.schedule",
+        "configuration.schedule.update",
+        "configuration.schedule.cancel",
+        "configuration.schedule.apply",
+        "security.alert",
+      ]),
+    );
+    expect(ENTITY_TYPES).toEqual(
+      expect.arrayContaining([
+        "scheduled_configuration_change",
+        "security-alert",
+      ]),
+    );
+    expect(new Set(ACTIVITY_ACTIONS).size).toBe(ACTIVITY_ACTIONS.length);
   });
 });

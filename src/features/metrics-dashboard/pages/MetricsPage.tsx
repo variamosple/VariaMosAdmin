@@ -1,5 +1,12 @@
 import { withPageVisit } from "@variamosple/variamos-components";
-import { type FC, useCallback, useEffect, useId, useState } from "react";
+import {
+  type FC,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Alert, Button, Col, Container, Row, Spinner } from "react-bootstrap";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { useTimeZone } from "@/shared/hooks/useTimeZone";
@@ -39,30 +46,41 @@ const MetricsPageComponent: FC = () => {
   usePageTitle("Metrics");
   const sectionId = useId();
   // The zone chosen in "My account", else the browser's
-  const { timeZone } = useTimeZone();
+  const { timeZone, isRead: isZoneRead } = useTimeZone();
   const [period, setPeriod] = useState<ChartPeriod>(() => lastDays(30));
   const [preset, setPreset] = useState<string | null>(DEFAULT_PRESET);
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Only the answer to the latest request is shown: a slower answer for an
+  // earlier period or zone is dropped (FEA-06)
+  const latestRef = useRef(0);
+
   const load = useCallback((chosen: ChartPeriod, zone: string) => {
+    const request = ++latestRef.current;
     setIsLoading(true);
     setProblem(null);
     return queryMetrics(chosen, zone)
       .then((response) => {
+        if (request !== latestRef.current) return;
         if (response.errorCode) {
+          // The charts of another period would sit under this one's title
+          setMetrics([]);
           setProblem(response.message || "The statistics could not be read.");
           return;
         }
         setMetrics(response.data ?? []);
       })
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (request === latestRef.current) setIsLoading(false);
+      });
   }, []);
 
+  // The first request waits for the zone of "My account", or its failure
   useEffect(() => {
-    void load(period, timeZone);
-  }, [load, period, timeZone]);
+    if (isZoneRead) void load(period, timeZone);
+  }, [load, period, timeZone, isZoneRead]);
 
   const overview = metrics.find((metric) => metric.id === "overview");
   const content = metrics.find((metric) => metric.id === "content_overview");
@@ -84,7 +102,7 @@ const MetricsPageComponent: FC = () => {
       </div>
       <div className="text-muted" aria-live="polite">
         {dayLabel(period.fromDate)} – {dayLabel(period.toDate)},{" "}
-        {STEP_TEXT[periodStep(period)]}
+        {STEP_TEXT[periodStep(period)]}. Days in UTC, hours in {timeZone}.
         {isLoading ? (
           <Spinner
             animation="border"

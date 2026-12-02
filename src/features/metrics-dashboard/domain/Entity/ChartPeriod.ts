@@ -31,14 +31,23 @@ export const yearPeriod = (year: string): ChartPeriod | null =>
     ? { fromDate: `${year}-01-01`, toDate: `${year}-12-31` }
     : null;
 
-const isoDay = (day: Date) =>
-  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The last `days` days, today included, on the clock of the browser. */
-export const lastDays = (days: number, today = new Date()): ChartPeriod => {
-  const from = new Date(today);
-  from.setDate(today.getDate() - (days - 1));
-  return { fromDate: isoDay(from), toDate: isoDay(today) };
+const isoDay = (day: Date) => day.toISOString().slice(0, 10);
+
+/**
+ * The last `days` days, today included, as UTC days: the days the curves
+ * and the key figures count (FEA-07). "Today" of the browser could be a
+ * day the charts have not begun, or one they have ended.
+ */
+export const lastDays = (days: number, now = new Date()): ChartPeriod => {
+  const today = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  const from = new Date(today - (days - 1) * DAY_MS);
+  return { fromDate: isoDay(from), toDate: isoDay(new Date(today)) };
 };
 
 /** The ready-made periods of the page, the second one by default. */
@@ -50,8 +59,6 @@ export const PERIOD_PRESETS = [
 ] as const;
 
 export type PeriodStep = "day" | "week" | "month";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The step of the charts over time, as the database chooses it: a day up to

@@ -21,9 +21,12 @@ describe("useTimeZone (EV-115 lot C)", () => {
     );
 
     const { result } = renderHook(() => useTimeZone());
+    // Not read yet: a page that asks in this zone waits (FEA-06)
+    expect(result.current.isRead).toBe(false);
 
     await waitFor(() => expect(result.current.timeZone).toBe("America/Bogota"));
     expect(result.current.chosen).toBe("America/Bogota");
+    expect(result.current.isRead).toBe(true);
   });
 
   it.each([
@@ -43,7 +46,8 @@ describe("useTimeZone (EV-115 lot C)", () => {
 
     const { result } = renderHook(() => useTimeZone());
 
-    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    await waitFor(() => expect(result.current.isRead).toBe(true));
+    expect(read).toHaveBeenCalledOnce();
     expect(result.current.timeZone).toBe(browserTimeZone());
     expect(result.current.chosen).toBeNull();
   });
