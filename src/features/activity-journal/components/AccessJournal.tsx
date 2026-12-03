@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Col, Form, Row, Table } from "react-bootstrap";
 import { useForm } from "react-hook-form";
 import { DateTime } from "@/shared/components/DateTime";
+import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryAccessLogs } from "../api/JournalRepository";
 import { ACCESS_EVENTS, AccessFilter } from "../domain/JournalEntry";
 import { useJournal } from "../hooks/useJournal";
@@ -26,12 +27,14 @@ const initialFilter = () => new AccessFilter();
 /** Sign-ins, locks and refused requests. */
 export const AccessJournal: FC = () => {
   const journal = useJournal(queryAccessLogs, initialFilter);
+  // The dates in the zone of "My account", as the metrics (FEA-16)
+  const { timeZone } = useTimeZone();
   const { register, handleSubmit, reset } = useForm<AccessFields>();
 
   const onSubmit = (fields: AccessFields) =>
     journal.search(
       new AccessFilter({
-        ...commonFilterOf(fields),
+        ...commonFilterOf(fields, timeZone),
         event: fields.event || undefined,
         reason: fields.reason?.trim() || undefined,
         ip: fields.ip?.trim() || undefined,
@@ -52,6 +55,7 @@ export const AccessJournal: FC = () => {
             to={register("to")}
             user={register("user")}
             outcome={register("outcome")}
+            timeZone={timeZone}
           />
           <Col md={3}>
             <Form.Group controlId="access-event">
@@ -104,7 +108,7 @@ export const AccessJournal: FC = () => {
             {journal.entries.map((entry) => (
               <tr key={entry.id}>
                 <td>
-                  <DateTime value={entry.occurredAt} />
+                  <DateTime value={entry.occurredAt} timeZone={timeZone} />
                 </td>
                 <td>{entry.event}</td>
                 <td>

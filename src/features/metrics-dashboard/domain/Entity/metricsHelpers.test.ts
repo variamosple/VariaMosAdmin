@@ -20,13 +20,26 @@ const metricOf = (data: Metric["data"], labelKey?: string): Metric => ({
 
 describe("periods of the page", () => {
   it("counts the last days back from today, today included", () => {
-    expect(lastDays(30, new Date(2026, 8, 30))).toEqual({
+    expect(lastDays(30, new Date("2026-09-30T12:00:00Z"))).toEqual({
       fromDate: "2026-09-01",
       toDate: "2026-09-30",
     });
-    expect(lastDays(7, new Date(2026, 2, 3))).toEqual({
+    expect(lastDays(7, new Date("2026-03-03T12:00:00Z"))).toEqual({
       fromDate: "2026-02-25",
       toDate: "2026-03-03",
+    });
+  });
+
+  it("ends on the UTC day, the one the charts count, whatever the clock of the browser (FEA-07)", () => {
+    // 30 September, 20:30 in Bogota, is already 1 October in UTC
+    expect(lastDays(7, new Date("2026-09-30T20:30:00-05:00"))).toEqual({
+      fromDate: "2026-09-25",
+      toDate: "2026-10-01",
+    });
+    // 1 October, 00:30 in Paris, is still 30 September in UTC
+    expect(lastDays(1, new Date("2026-10-01T00:30:00+02:00"))).toEqual({
+      fromDate: "2026-09-30",
+      toDate: "2026-09-30",
     });
   });
 

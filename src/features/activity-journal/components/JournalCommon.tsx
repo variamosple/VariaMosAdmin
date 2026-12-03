@@ -1,7 +1,8 @@
 import { Paginator } from "@variamosple/variamos-components";
-import type { FC, ReactNode } from "react";
+import { type FC, type ReactNode, useId } from "react";
 import { Alert, Badge, Button, Col, Form, Row, Spinner } from "react-bootstrap";
 import type { UseFormRegisterReturn } from "react-hook-form";
+import { instantsOfInput, offsetMinutes } from "@/shared/domain/TimeZone";
 import type { JournalAccount } from "../domain/JournalEntry";
 
 /** The fields of the search form shared by both journals. */
@@ -12,20 +13,46 @@ export interface CommonFields {
   outcome?: string;
 }
 
-/** A local date and time of the form, as the ISO date the server reads. */
-const toIsoDate = (value?: string): string | undefined => {
+const MINUTE_MS = 60_000;
+const HALF_DAY_MS = 12 * 60 * MINUTE_MS;
+
+/**
+ * The instant a time of the form means in the zone (FEA-16). An hour that
+ * comes twice when clocks go back gives its first instant for "From", its
+ * second for "To"; an hour skipped when they go forward falls after it.
+ */
+const instantOf = (
+  value: string | undefined,
+  zone: string,
+  bound: "from" | "to",
+): Date | undefined => {
   if (!value) return undefined;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  const typed = instantsOfInput(value, zone);
+  if (typed.kind === "single") return typed.instant;
+  if (typed.kind === "ambiguous")
+    return typed.instants[bound === "from" ? 0 : 1];
+  if (typed.kind === "invalid") return undefined;
+  // Read with the offset of before the gap, as a browser does: 02:30
+  // skipped is 03:30 of the new offset
+  const asUtc = new Date(`${value}:00Z`).getTime();
+  const before = offsetMinutes(new Date(asUtc - HALF_DAY_MS), zone);
+  return new Date(asUtc - before * MINUTE_MS);
 };
 
-/** The period, account and outcome, as filters for the server. */
-export const commonFilterOf = (fields: CommonFields) => ({
-  from: toIsoDate(fields.from),
-  to: toIsoDate(fields.to),
-  user: fields.user?.trim() || undefined,
-  outcome: fields.outcome || undefined,
-});
+/**
+ * The period, account and outcome, as filters for the server. The times
+ * are read in the zone the journal shows its dates in, and "To" includes
+ * its whole minute: "To 10:30" keeps an entry of 10:30:59 (FEA-16).
+ */
+export const commonFilterOf = (fields: CommonFields, zone: string) => {
+  const to = instantOf(fields.to, zone, "to");
+  return {
+    from: instantOf(fields.from, zone, "from")?.toISOString(),
+    to: to && new Date(to.getTime() + MINUTE_MS - 1).toISOString(),
+    user: fields.user?.trim() || undefined,
+    outcome: fields.outcome || undefined,
+  };
+};
 
 /** Name and e-mail of the account, or its id once it is deleted. */
 export const accountLabel = (
@@ -46,20 +73,35 @@ export const OutcomeBadge: FC<{ outcome: string }> = ({ outcome }) => (
 
 /** Period, account and outcome, registered by the form of each journal. */
 export const CommonFilterFields: FC<
-  Record<keyof CommonFields, UseFormRegisterReturn>
-> = ({ from, to, user, outcome }) => {
+  Record<keyof CommonFields, UseFormRegisterReturn> & { timeZone: string }
+> = ({ from, to, user, outcome, timeZone }) => {
+  const zoneId = useId();
   return (
     <>
       <Col md={3}>
         <Form.Group controlId="journal-from">
           <Form.Label>From</Form.Label>
-          <Form.Control type="datetime-local" {...from} />
+          <Form.Control
+            type="datetime-local"
+            aria-describedby={`${zoneId}-from`}
+            {...from}
+          />
+          <Form.Text id={`${zoneId}-from`} muted>
+            In {timeZone}
+          </Form.Text>
         </Form.Group>
       </Col>
       <Col md={3}>
         <Form.Group controlId="journal-to">
           <Form.Label>To</Form.Label>
-          <Form.Control type="datetime-local" {...to} />
+          <Form.Control
+            type="datetime-local"
+            aria-describedby={`${zoneId}-to`}
+            {...to}
+          />
+          <Form.Text id={`${zoneId}-to`} muted>
+            In {timeZone}, its minute included
+          </Form.Text>
         </Form.Group>
       </Col>
       <Col md={3}>

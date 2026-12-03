@@ -85,7 +85,11 @@ export class AccessFilter extends JournalFilter {
   }
 }
 
-/** The operations of the activity journal (T-24 lot 1, bugs: EV-20). */
+/**
+ * The operations of the activity journal (T-24 lot 1, bugs: EV-20), as
+ * variamos_ms_admin writes them; the service takes any text, only this
+ * list closes the filter (FEA-08).
+ */
 export const ACTIVITY_ACTIONS = [
   "user.enable",
   "user.disable",
@@ -102,7 +106,12 @@ export const ACTIVITY_ACTIONS = [
   "permission.create",
   "permission.update",
   "permission.delete",
+  "configuration.create",
   "configuration.update",
+  "configuration.schedule",
+  "configuration.schedule.update",
+  "configuration.schedule.cancel",
+  "configuration.schedule.apply",
   "micro-service.start",
   "micro-service.stop",
   "micro-service.restart",
@@ -115,6 +124,7 @@ export const ACTIVITY_ACTIONS = [
   "bug.attachment.delete",
   "bug.note.create",
   "bug.sync",
+  "security.alert",
 ];
 
 export const ENTITY_TYPES = [
@@ -122,9 +132,11 @@ export const ENTITY_TYPES = [
   "role",
   "permission",
   "configuration",
+  "scheduled_configuration_change",
   "micro-service",
   "notification",
   "bug",
+  "security-alert",
 ];
 
 /** The events of the access journal (T-24 lot 2). */

@@ -10,6 +10,15 @@ const MAP_CODES = new Set(regions.map((region) => region.code.toLowerCase()));
 const isMapCode = (code: string): code is Lowercase<ISOCode> =>
   MAP_CODES.has(code);
 
+type CountryRow = (string | number | null | undefined)[];
+
+// The visits of a year whose country is not known: a null code, since the
+// migration of EV-147 (0038). The map cannot draw them; a line says them
+const unknownVisitsOf = (rows: CountryRow[]) =>
+  rows
+    .filter((row) => row[0] === null || row[0] === undefined)
+    .reduce((total, row) => total + (Number(row[1]) || 0), 0);
+
 export interface GeoChartProps {
   metric: Metric;
 }
@@ -40,6 +49,7 @@ export const GeoChart: FC<GeoChartProps> = ({ metric }) => {
     }
     return resultList;
   })();
+  const unknownVisits = unknownVisitsOf(rawData?.slice(1) ?? []);
 
   return (
     <section className="border rounded p-3 h-100" aria-label={metric.title}>
@@ -69,6 +79,12 @@ export const GeoChart: FC<GeoChartProps> = ({ metric }) => {
       <p className="text-muted small mb-0">
         Visits by country, every year, whatever the period.
       </p>
+      {unknownVisits > 0 ? (
+        <p className="text-muted small mb-0">
+          No recognized country ({unknownVisits.toLocaleString("en")}{" "}
+          {unknownVisits === 1 ? "visit" : "visits"})
+        </p>
+      ) : null}
       <div className="d-flex justify-content-center">
         <WorldMap
           color="#1C5C9E"

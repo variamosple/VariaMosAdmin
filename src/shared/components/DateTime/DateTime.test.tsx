@@ -18,6 +18,14 @@ describe("DateTime", () => {
     );
   });
 
+  it("shows the moment in the zone given (FEA-16)", () => {
+    render(<DateTime value={MOMENT} timeZone="America/Bogota" />);
+
+    const time = screen.getByText("2026-10-09, 09:05");
+    expect(time).toHaveAttribute("dateTime", MOMENT);
+    expect(time.getAttribute("title")).toBe("2026-10-09, 09:05 GMT-5");
+  });
+
   it("shows the day only when asked", () => {
     render(<DateTime value={MOMENT} dateOnly />);
 

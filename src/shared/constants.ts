@@ -20,27 +20,36 @@ const TIME_FORMAT: Intl.DateTimeFormatOptions = {
   hour12: false,
 };
 
-export const formatDateTime = (date: DateValue): string => {
+// A given zone, else the browser's
+const inZone = (timeZone?: string): Intl.DateTimeFormatOptions =>
+  timeZone ? { timeZone } : {};
+
+export const formatDateTime = (date: DateValue, timeZone?: string): string => {
   const parsedDate = toDate(date);
   if (!parsedDate) return "N/A";
   return new Intl.DateTimeFormat("en-CA", {
     ...DATE_FORMAT,
     ...TIME_FORMAT,
+    ...inZone(timeZone),
   }).format(parsedDate);
 };
 
-export const formatDate = (date: DateValue): string => {
+export const formatDate = (date: DateValue, timeZone?: string): string => {
   const parsedDate = toDate(date);
   if (!parsedDate) return "N/A";
-  return new Intl.DateTimeFormat("en-CA", DATE_FORMAT).format(parsedDate);
+  return new Intl.DateTimeFormat("en-CA", {
+    ...DATE_FORMAT,
+    ...inZone(timeZone),
+  }).format(parsedDate);
 };
 
 /** The date and time with the name of their time zone: "2026-10-09, 14:05 CET". */
-export const formatZonedDateTime = (date: Date): string =>
+export const formatZonedDateTime = (date: Date, timeZone?: string): string =>
   new Intl.DateTimeFormat("en-CA", {
     ...DATE_FORMAT,
     ...TIME_FORMAT,
     timeZoneName: "short",
+    ...inZone(timeZone),
   }).format(date);
 
 export const formatBoolean = (
