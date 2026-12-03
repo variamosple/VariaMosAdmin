@@ -2,24 +2,19 @@ import { expect, test } from "../helpers/mockedTest";
 import { mockSignedIn } from "../helpers/session";
 
 test.describe("Notifications Admin - Mocked E2E Flows", () => {
+  // As the admin gives them to a sender: active, the address masked
   const mockUsers = [
     {
       id: "user-1",
       user: "alice",
       name: "Alice Smith",
-      email: "alice@example.com",
-      isEnabled: true,
-      isDeleted: false,
-      createdAt: "2026-07-20T22:00:00.000Z",
+      email: "al•••@example.com",
     },
     {
       id: "user-2",
       user: "bob",
       name: "Bob Jones",
-      email: "bob@example.com",
-      isEnabled: true,
-      isDeleted: false,
-      createdAt: "2026-07-20T22:00:00.000Z",
+      email: "bo•••@example.com",
     },
   ];
 
@@ -31,34 +26,37 @@ test.describe("Notifications Admin - Mocked E2E Flows", () => {
   test.beforeEach(async ({ page, context }) => {
     await context.clearCookies();
 
-    // Mock session info
-    await mockSignedIn(
-      page,
-      ["admin::notifications::dispatch", "roles::query", "users::query"],
-      { id: "admin-1" },
+    // The dispatch permission alone targets roles and accounts (FEA-11)
+    await mockSignedIn(page, ["admin::notifications::dispatch"], {
+      id: "admin-1",
+    });
+
+    // The recipients, read with the dispatch permission (ADR-0105)
+    await page.route(
+      "**/v1/admin/notifications/recipients/users*",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: mockUsers,
+          }),
+        });
+      },
     );
 
-    // Mock query users
-    await page.route("**/v1/users*", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: mockUsers,
-        }),
-      });
-    });
-
-    // Mock query roles
-    await page.route("**/v1/roles*", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: mockRoles,
-        }),
-      });
-    });
+    await page.route(
+      "**/v1/admin/notifications/recipients/roles*",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: mockRoles,
+          }),
+        });
+      },
+    );
   });
 
   test("should load form, filter specific users, and dispatch broadcast successfully", async ({
@@ -93,10 +91,10 @@ test.describe("Notifications Admin - Mocked E2E Flows", () => {
 
     // Search and select Alice
     const searchInput = page.locator(
-      'input[placeholder="Search user by name or email..."]',
+      'input[placeholder="Search user by name or user name..."]',
     );
     await searchInput.fill("Alice");
-    await page.click("text=Alice Smith (alice@example.com)");
+    await page.click("text=Alice Smith (al•••@example.com)");
 
     // Verify tag is added
     await expect(page.locator(".badge")).toContainText("Alice Smith");

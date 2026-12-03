@@ -12,12 +12,54 @@ import {
   offerDefaultCountry,
   registerRedirect,
 } from "../../api/AuthRepository";
+import { getPendingSignIn } from "../../api/MfaRepository";
 import { GoogleLogin } from "../../components/GoogleLogin";
 import { LoginForm } from "../../components/LoginForm";
 import { MfaCodeForm } from "../../components/MfaCodeForm";
-import { trustedDeviceDaysOf } from "../../domain/Mfa";
 import { redirectToOf } from "../../domain/Redirect";
 import { useLeaveWhenSignedIn } from "../../hooks/useLeaveWhenSignedIn";
+
+const EXPIRED_SIGN_IN_MESSAGE =
+  "Your sign-in has expired, please sign in again.";
+
+// The admin answers 401 when no sign-in waits for a code any more
+const isExpiredSignIn = (errorCode: number | string | undefined) =>
+  errorCode === "UNAUTHORIZED_ACCESS" || errorCode === 401;
+
+interface CodeStepSetters {
+  setIsMfaStep: (isMfaStep: boolean) => void;
+  setTrustedDeviceDays: (days: number) => void;
+  setErrorMessage: (message: string | undefined) => void;
+}
+
+/**
+ * Back from Google with a second factor: the code step opens, and its
+ * trusted days are read from the admin, never from the address (FRS-14).
+ */
+const useGoogleCodeStep = (
+  isGoogleCodeStep: boolean,
+  steps: CodeStepSetters,
+) => {
+  const { setIsMfaStep, setTrustedDeviceDays, setErrorMessage } = steps;
+  useEffect(() => {
+    if (!isGoogleCodeStep) return;
+    let current = true;
+    setIsMfaStep(true);
+    void getPendingSignIn().then((response) => {
+      if (!current) return;
+      if (isExpiredSignIn(response.errorCode)) {
+        setErrorMessage(EXPIRED_SIGN_IN_MESSAGE);
+        setIsMfaStep(false);
+        return;
+      }
+      // Unread, the choice is not offered; the code is still checked
+      setTrustedDeviceDays(response.data?.trustedDeviceDays ?? 0);
+    });
+    return () => {
+      current = false;
+    };
+  }, [isGoogleCodeStep, setIsMfaStep, setTrustedDeviceDays, setErrorMessage]);
+};
 
 // The sign-in steps: password, second factor, or guest
 const useSignInSteps = () => {
@@ -96,20 +138,19 @@ const useSignInSteps = () => {
       return;
     }
 
-    // Google sign-in of an account with a second factor
-    if (queryParams.get("mfa") === "required") {
-      setTrustedDeviceDays(
-        trustedDeviceDaysOf(queryParams.get("trustedDeviceDays")),
-      );
-      setIsMfaStep(true);
-    }
-
     // Only a web address is kept as the page to go back to
     const redirectTo = redirectToOf(queryParams.get("redirectTo"));
     if (redirectTo) {
       void registerRedirect(redirectTo).then();
     }
   }, [queryParams, isEndingGoogleSignIn]);
+
+  // Google sign-in of an account with a second factor (FRS-14)
+  useGoogleCodeStep(queryParams.get("mfa") === "required", {
+    setIsMfaStep,
+    setTrustedDeviceDays,
+    setErrorMessage,
+  });
 
   return {
     errorMessage,
