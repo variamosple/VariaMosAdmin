@@ -45,6 +45,8 @@ const ModelListPageComponent: FC = () => {
         languages={list.languages}
         onProjectSearch={list.searchProjects}
         onLanguageSearch={list.searchLanguages}
+        projectsError={list.projectsError}
+        languagesError={list.languagesError}
       />
 
       <ModelFormModal
@@ -58,6 +60,8 @@ const ModelListPageComponent: FC = () => {
         languages={list.languages}
         onProjectSearch={list.searchProjects}
         onLanguageSearch={list.searchLanguages}
+        projectsError={list.projectsError}
+        languagesError={list.languagesError}
       />
 
       <ModelSearchForm

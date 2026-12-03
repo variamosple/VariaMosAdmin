@@ -62,3 +62,10 @@ export const formatBoolean = (
 
   return value ? yesValue : noValue;
 };
+
+/**
+ * A name as a list shows it: an item stored without one gets a word, not an
+ * empty cell (FEB-09).
+ */
+export const shownName = (name?: string | null): string =>
+  name?.trim() ? name : "(unnamed)";

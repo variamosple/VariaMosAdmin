@@ -22,6 +22,11 @@ import {
   BUG_COMPONENTS,
 } from "../../domain/BugComponent";
 import { BUG_PRIORITIES, BUG_PRIORITY_LABELS } from "../../domain/BugPriority";
+import {
+  ATTACHMENT_ACCEPT,
+  attachmentProblem,
+  BUG_TITLE_MAX,
+} from "../../domain/BugRules";
 
 interface BugFormModalProps {
   show: boolean;
@@ -55,8 +60,8 @@ const TextFields: FC<FieldsProps> = ({ register, errors }) => (
         {...register("title", {
           required: "Title is required",
           maxLength: {
-            value: 100,
-            message: "Title must not exceed 100 characters",
+            value: BUG_TITLE_MAX,
+            message: `Title must not exceed ${BUG_TITLE_MAX} characters`,
           },
         })}
       />
@@ -179,6 +184,8 @@ const AttachmentField: FC<AttachmentFieldProps> = ({
   setSelectedFile,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A file the service would refuse is not kept (FEA-18)
+  const [problem, setProblem] = useState<string | null>(null);
   const removeSelectedFile = () => {
     setSelectedFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -189,10 +196,22 @@ const AttachmentField: FC<AttachmentFieldProps> = ({
       <Form.Control
         type="file"
         ref={fileInputRef}
+        accept={ATTACHMENT_ACCEPT}
+        isInvalid={problem !== null}
         onChange={(e: ChangeEvent<HTMLInputElement>) => {
-          setSelectedFile(e.target.files?.[0] ?? null);
+          const file = e.target.files?.[0] ?? null;
+          const refusal = file ? attachmentProblem(file) : null;
+          setProblem(refusal);
+          if (refusal) {
+            removeSelectedFile();
+          } else {
+            setSelectedFile(file);
+          }
         }}
       />
+      {problem ? (
+        <Form.Control.Feedback type="invalid">{problem}</Form.Control.Feedback>
+      ) : null}
       {selectedFile ? (
         <div className="d-flex align-items-center gap-2 mt-2 small">
           <span className="text-truncate">

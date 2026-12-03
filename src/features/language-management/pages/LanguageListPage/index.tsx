@@ -2,11 +2,13 @@ import { withPageVisit } from "@variamosple/variamos-components";
 import type { FC } from "react";
 import { Container } from "react-bootstrap";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
+import { shownName } from "@/shared/constants";
 import { useCan } from "@/shared/hooks/useCan";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { LanguageFormModal } from "../../components/LanguageFormModal";
 import { LanguageList } from "../../components/LanguageList";
 import { LanguageSearchForm } from "../../components/LanguageSearchForm";
+import { LanguageStatus } from "../../domain/Entity/Language";
 import { useLanguageList } from "../../hooks/useLanguageList";
 
 const LanguageListPageComponent: FC = () => {
@@ -59,7 +61,7 @@ const LanguageListPageComponent: FC = () => {
       <ConfirmationModal
         show={list.showDelete}
         title="Delete language"
-        message={`Delete the language "${toDeleteLanguage?.name ?? ""}"?`}
+        message={`Delete the language "${shownName(toDeleteLanguage?.name)}"?`}
         confirmLabel="Delete language"
         confirmButtonVariant="danger"
         onConfirm={() => {
@@ -77,15 +79,15 @@ const LanguageListPageComponent: FC = () => {
       <ConfirmationModal
         show={list.showActivateConfirm}
         title="Activate language"
-        message={`Activate the language "${toToggleLanguage?.name ?? ""}"?`}
+        message={`Activate the language "${shownName(toToggleLanguage?.name)}"?`}
         confirmLabel="Activate language"
         confirmButtonVariant="success"
         onConfirm={() => {
           if (toToggleLanguage) {
-            void list.performEditLanguage({
-              ...toToggleLanguage,
-              stateAccept: "ACTIVE",
-            });
+            void list.performStateChange(
+              toToggleLanguage,
+              LanguageStatus.ACTIVE,
+            );
           }
           list.setShowActivateConfirm(false);
           list.setToToggleLanguage(undefined);
@@ -99,15 +101,15 @@ const LanguageListPageComponent: FC = () => {
       <ConfirmationModal
         show={list.showDeactivateConfirm}
         title="Deactivate language"
-        message={`Deactivate the language "${toToggleLanguage?.name ?? ""}"?`}
+        message={`Deactivate the language "${shownName(toToggleLanguage?.name)}"?`}
         confirmLabel="Deactivate language"
         confirmButtonVariant="warning"
         onConfirm={() => {
           if (toToggleLanguage) {
-            void list.performEditLanguage({
-              ...toToggleLanguage,
-              stateAccept: "PENDING",
-            });
+            void list.performStateChange(
+              toToggleLanguage,
+              LanguageStatus.PENDING,
+            );
           }
           list.setShowDeactivateConfirm(false);
           list.setToToggleLanguage(undefined);

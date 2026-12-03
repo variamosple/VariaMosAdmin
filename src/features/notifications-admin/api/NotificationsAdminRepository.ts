@@ -6,6 +6,11 @@ import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 
 const recipientCountSchema = z.looseObject({ count: z.number() });
 
+// The bounds of the admin service, those of the notification service: a
+// longer text is refused there after the confirmation (FEA-13)
+export const NOTIFICATION_TITLE_MAX = 1_000;
+export const NOTIFICATION_BODY_MAX = 10_000;
+
 export interface DispatchNotificationRequest {
   audience: "broadcast" | "role" | "users";
   roles?: string[];

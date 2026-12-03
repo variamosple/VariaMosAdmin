@@ -140,6 +140,32 @@ describe("useConfigurationList Hook Tests", () => {
     expect(result.current.originalConfigs[0]?.value).toBe("VariaMos");
   });
 
+  it("keeps the edits not saved when a new setting is created (FEB-06)", async () => {
+    const { result } = renderHook(() => useConfigurationList());
+    await waitFor(() => {
+      expect(result.current.configurations).toHaveLength(2);
+    });
+    act(() => {
+      result.current.setLocalValue("general.site_name", "New Site Name");
+    });
+
+    // The new key comes back with the others
+    const created: Configuration = {
+      ...(mockConfigs[0] as Configuration),
+      id: 3,
+      key: "general.footer",
+      value: "Footer",
+    };
+    const withCreated = new ResponseModel<Configuration[]>("success");
+    withCreated.data = [...mockConfigs, created];
+    queryConfigurationsSpy.mockResolvedValueOnce(withCreated);
+    await act(() => result.current.refresh());
+
+    expect(result.current.configurations).toHaveLength(3);
+    expect(result.current.modifiedKeys).toEqual(["general.site_name"]);
+    expect(result.current.configurations[0]?.value).toBe("New Site Name");
+  });
+
   it("should revert all unsaved local changes on discard", async () => {
     const { result } = renderHook(() => useConfigurationList());
 

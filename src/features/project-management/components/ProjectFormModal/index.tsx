@@ -5,6 +5,7 @@ import type { DefaultValues } from "react-hook-form";
 import type { Project } from "@/features/project-management/domain/Entity/Project";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { FormModal } from "@/shared/components/FormModal";
+import { NAME_MAX_LENGTH, nameRules } from "@/shared/domain/NameRules";
 import { useFormModal } from "@/shared/hooks/useFormModal";
 
 interface ProjectFormFields extends Omit<Project, "template"> {
@@ -86,7 +87,8 @@ const ProjectFormModalDialog: FC<ProjectFormModalProps> = ({
           type="text"
           className="form-control"
           placeholder="Project name"
-          {...register("name", { required: "Project name is required" })}
+          maxLength={NAME_MAX_LENGTH}
+          {...register("name", nameRules("Project"))}
           isInvalid={Boolean(errors.name)}
         />
         <Form.Control.Feedback type="invalid">

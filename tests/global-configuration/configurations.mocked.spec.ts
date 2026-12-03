@@ -173,11 +173,9 @@ test.describe("Global Configurations - Mocked E2E Flows", () => {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
+          // The whole setting, as ConfigurationRouter answers (FEB-18)
           body: JSON.stringify({
-            data: {
-              key: "general.site_name",
-              value: "VariaMos Custom",
-            },
+            data: { ...mockConfigurations[0], value: "VariaMos Custom" },
           }),
         });
       },

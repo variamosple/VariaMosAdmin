@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import type { ResponseModel } from "@variamosple/variamos-components";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { queryLanguages } from "@/features/language-management/api/LanguageRepository";
 import { LanguagesFilter } from "@/features/language-management/domain/Entity/LanguageFilter";
 import {
@@ -11,6 +12,8 @@ import type { Model } from "@/features/model-management/domain/Entity/Model";
 import { ModelsFilter } from "@/features/model-management/domain/Entity/ModelFilter";
 import { queryProjects } from "@/features/project-management/api/ProjectRepository";
 import { ProjectsFilter } from "@/features/project-management/domain/Entity/ProjectFilter";
+import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
+import { changeFreshRow } from "@/shared/api/freshRow";
 import { useToast } from "@/shared/context/ToastContext";
 import { useListChange } from "@/shared/hooks/useListChange";
 import {
@@ -75,56 +78,102 @@ type ModelDialogs = ReturnType<typeof useModelDialogs>;
 // The projects and languages offered by the model form: the first page,
 // then those whose name matches what is typed, searched on the server so
 // that one beyond the first page can be chosen (EV-96)
-const useModelChoices = () => {
-  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
-  const [languages, setLanguages] = useState<{ id: number; name: string }[]>(
-    [],
+// One list of choices: the answer of the latest search only, and why it
+// failed, so that a missing right or a failure is not "none found" (FEB-11)
+type ChoicesAnswer<Item> = Pick<
+  ResponseModel<Item[]>,
+  "errorCode" | "message" | "data"
+>;
+
+const useChoiceSearch = <Item,>(
+  search: (name?: string) => Promise<ChoicesAnswer<Item>>,
+) => {
+  const [items, setItems] = useState<Item[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const latestRef = useRef(0);
+
+  const run = useCallback(
+    (name?: string) => {
+      const request = ++latestRef.current;
+      void search(name || undefined).then((res) => {
+        if (request !== latestRef.current) return;
+        if (res.errorCode) {
+          setItems([]);
+          setError(res.message || SYSTEM_ERROR_MESSAGE);
+          return;
+        }
+        setItems(res.data ?? []);
+        setError(null);
+      });
+    },
+    [search],
   );
 
-  const searchProjects = useCallback((name?: string) => {
-    void queryProjects(
-      new ProjectsFilter({
-        name: name || undefined,
-      }),
-    ).then((res) => {
-      if (!res.errorCode && res.data) {
-        setProjects(
-          res.data.map((p) => ({ id: p.id || "", name: p.name || "" })),
-        );
-      }
-    });
-  }, []);
+  return { items, error, run };
+};
 
-  const searchLanguages = useCallback((name?: string) => {
-    void queryLanguages(new LanguagesFilter(name || undefined)).then((res) => {
-      if (!res.errorCode && res.data) {
-        setLanguages(
-          res.data.map((l) => ({ id: l.id || 0, name: l.name || "" })),
-        );
-      }
-    });
-  }, []);
+const searchProjectChoices = (
+  name?: string,
+): Promise<ChoicesAnswer<{ id: string; name: string }>> =>
+  queryProjects(new ProjectsFilter({ name })).then((res) => ({
+    errorCode: res.errorCode,
+    message: res.message,
+    data: res.data?.map((p) => ({ id: p.id || "", name: p.name || "" })),
+  }));
+
+const searchLanguageChoices = (
+  name?: string,
+): Promise<ChoicesAnswer<{ id: number; name: string }>> =>
+  queryLanguages(new LanguagesFilter(name)).then((res) => ({
+    errorCode: res.errorCode,
+    message: res.message,
+    data: res.data?.map((l) => ({ id: l.id || 0, name: l.name || "" })),
+  }));
+
+const useModelChoices = () => {
+  const projects = useChoiceSearch(searchProjectChoices);
+  const languages = useChoiceSearch(searchLanguageChoices);
+  const searchProjects = projects.run;
+  const searchLanguages = languages.run;
 
   useEffect(() => {
     searchProjects();
     searchLanguages();
   }, [searchProjects, searchLanguages]);
 
-  return { projects, languages, searchProjects, searchLanguages };
+  return {
+    projects: projects.items,
+    languages: languages.items,
+    projectsError: projects.error,
+    languagesError: languages.error,
+    searchProjects,
+    searchLanguages,
+  };
 };
 
 const levelName = (level: string) =>
   level === "application" ? "Application Model" : "Domain Model";
 
-// The level and the visibility change at once, from the row
-const useModelToggles = (refresh: () => void) => {
+// The level and the visibility change at once, from the row: applied to
+// the row read again, not to the one the list read earlier (FEB-07)
+const useModelToggles = (
+  refresh: () => void,
+  readCurrentPage: () => Promise<ResponseModel<Model[]>>,
+) => {
   const run = useListChange(refresh);
+  const changeOf = (model: Model, fields: Partial<Model>) => () =>
+    changeFreshRow(
+      readCurrentPage,
+      model.id,
+      (row) => updateModel({ ...row, ...fields }),
+      refresh,
+    );
 
   const onModelToggleLevel = (model: Model) => {
     const nextLevel =
       model.modelLevel === "application" ? "domain" : "application";
     return run({
-      request: () => updateModel({ ...model, modelLevel: nextLevel }),
+      request: changeOf(model, { modelLevel: nextLevel }),
       messages: {
         title: "Model level updated",
         success: `Model level successfully updated to ${levelName(nextLevel)}.`,
@@ -136,7 +185,7 @@ const useModelToggles = (refresh: () => void) => {
   const onModelToggleVisibility = (model: Model) => {
     const nextVisibility = !model.isPublic;
     return run({
-      request: () => updateModel({ ...model, isPublic: nextVisibility }),
+      request: changeOf(model, { isPublic: nextVisibility }),
       messages: {
         title: "Model visibility updated",
         success: `Model visibility successfully updated to ${nextVisibility ? "Public" : "Private"}.`,
@@ -148,7 +197,11 @@ const useModelToggles = (refresh: () => void) => {
   return { onModelToggleLevel, onModelToggleVisibility };
 };
 
-const useModelChanges = (dialogs: ModelDialogs, refresh: () => void) => {
+const useModelChanges = (
+  dialogs: ModelDialogs,
+  refresh: () => void,
+  readCurrentPage: () => Promise<ResponseModel<Model[]>>,
+) => {
   const { pushToast } = useToast();
   const run = useListChange(refresh);
 
@@ -188,7 +241,7 @@ const useModelChanges = (dialogs: ModelDialogs, refresh: () => void) => {
     performEditModel,
     performCreateModel,
     performDeleteModel,
-    ...useModelToggles(refresh),
+    ...useModelToggles(refresh, readCurrentPage),
   };
 };
 
@@ -216,6 +269,7 @@ export const useModelList = () => {
   const changes = useModelChanges(
     { ...dialogs, setIsEditing, setIsCreating },
     () => onPageChange(currentPage),
+    () => queryModels(filter ?? new ModelsFilter()),
   );
 
   const onSearchReset = () => {

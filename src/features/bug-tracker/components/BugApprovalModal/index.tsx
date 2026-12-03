@@ -1,12 +1,5 @@
 import { useDiscardConfirmation } from "@variamosple/variamos-components";
-import {
-  type ChangeEvent,
-  type FC,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FC, useEffect, useId, useRef, useState } from "react";
 import { Alert, Button, Form, Modal, Spinner } from "react-bootstrap";
 import { Trash, Upload } from "react-bootstrap-icons";
 import {
@@ -18,11 +11,7 @@ import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
 import { useFormHoldsInput } from "@/shared/hooks/useFormHoldsInput";
 import { attachmentUrl } from "../../api/attachmentUrl";
-import {
-  type BugStatusChange,
-  deleteAttachment,
-  uploadAttachment,
-} from "../../api/BugRepository";
+import type { BugStatusChange } from "../../api/BugRepository";
 import type { Bug, BugAttachment } from "../../domain/Bug";
 import {
   BUG_COMPONENT_LABELS,
@@ -33,6 +22,8 @@ import {
   BUG_PRIORITY_LABELS,
   type BugPriority,
 } from "../../domain/BugPriority";
+import { ATTACHMENT_ACCEPT, BUG_TITLE_MAX } from "../../domain/BugRules";
+import { useAttachments } from "./useAttachments";
 
 interface ApproveFormData {
   title: string;
@@ -48,75 +39,12 @@ interface BugApprovalModalProps {
   show: boolean;
   bug: Bug | null;
   onHide: () => void;
+  // The attachments were changed: the list shows them again (FEA-17)
+  onAttachmentsChanged?: () => void;
   onConfirmApprove: (id: string, change: BugStatusChange) => Promise<void>;
   repos: string[];
   categories: string[];
 }
-
-type SetError = (error: string | null) => void;
-
-// The attachments of the bug, added or deleted before the approval
-const useAttachments = (bug: Bug | null, setModalError: SetError) => {
-  const [attachments, setAttachments] = useState<BugAttachment[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const [attachmentToDelete, setAttachmentToDelete] = useState<number | null>(
-    null,
-  );
-
-  const upload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !bug?.id) return;
-    setIsUploading(true);
-    setModalError(null);
-    try {
-      const response = await uploadAttachment(bug.id, file);
-      if (response.errorCode) {
-        setModalError(response.message || "Failed to upload attachment");
-      } else if (response.data !== undefined) {
-        const data = response.data;
-        setAttachments((prev) => [...prev, data]);
-      }
-    } catch (err) {
-      setModalError(
-        err instanceof Error && err.message !== ""
-          ? err.message
-          : "Upload error",
-      );
-    } finally {
-      setIsUploading(false);
-      e.target.value = ""; // reset file input
-    }
-  };
-
-  const remove = async (attachmentId: number) => {
-    setAttachmentToDelete(null);
-    setModalError(null);
-    try {
-      const response = await deleteAttachment(attachmentId.toString());
-      if (response.errorCode) {
-        setModalError(response.message || "Failed to delete attachment");
-      } else {
-        setAttachments((prev) => prev.filter((att) => att.id !== attachmentId));
-      }
-    } catch (err) {
-      setModalError(
-        err instanceof Error && err.message !== ""
-          ? err.message
-          : "Deletion error",
-      );
-    }
-  };
-
-  return {
-    attachments,
-    setAttachments,
-    isUploading,
-    attachmentToDelete,
-    setAttachmentToDelete,
-    upload,
-    remove,
-  };
-};
 
 type Attachments = ReturnType<typeof useAttachments>;
 
@@ -132,7 +60,13 @@ const TextFields: FC<FieldsProps> = ({ register, errors }) => (
       <Form.Control
         type="text"
         isInvalid={Boolean(errors.title)}
-        {...register("title", { required: "Title is required" })}
+        {...register("title", {
+          required: "Title is required",
+          maxLength: {
+            value: BUG_TITLE_MAX,
+            message: `Title must not exceed ${BUG_TITLE_MAX} characters`,
+          },
+        })}
       />
       {errors.title ? (
         <Form.Control.Feedback type="invalid">
@@ -314,6 +248,7 @@ const AttachmentManager: FC<{ files: Attachments }> = ({ files }) => {
         <input
           type="file"
           ref={fileInputRef}
+          accept={ATTACHMENT_ACCEPT}
           onChange={files.upload}
           aria-label="Add attachment"
           hidden
@@ -406,7 +341,8 @@ const formValuesOf = (bug: Bug, categories: string[]): ApproveFormData => ({
 const BugApprovalModalDialog: FC<BugApprovalModalProps> = ({
   show,
   bug,
-  onHide,
+  onHide: hideDialog,
+  onAttachmentsChanged,
   onConfirmApprove,
   repos,
   categories,
@@ -419,7 +355,12 @@ const BugApprovalModalDialog: FC<BugApprovalModalProps> = ({
   const [pendingApproval, setPendingApproval] =
     useState<ApproveFormData | null>(null);
   const files = useAttachments(bug, setModalError);
-  const { setAttachments, setAttachmentToDelete } = files;
+  const { resetTo: resetAttachments } = files;
+  // However the dialog closes, changed attachments are read again
+  const onHide = () => {
+    if (files.changed) onAttachmentsChanged?.();
+    hideDialog();
+  };
 
   const form = useForm<ApproveFormData>({
     defaultValues: {
@@ -448,12 +389,11 @@ const BugApprovalModalDialog: FC<BugApprovalModalProps> = ({
   useEffect(() => {
     if (show && bug) {
       reset(formValuesOf(bug, categories));
-      setAttachments(bug.attachments || []);
+      resetAttachments(bug.attachments || []);
       setModalError(null);
       setPendingApproval(null);
-      setAttachmentToDelete(null);
     }
-  }, [show, bug, reset, categories, setAttachments, setAttachmentToDelete]);
+  }, [show, bug, reset, categories, resetAttachments]);
 
   if (!bug) return null;
 
@@ -467,8 +407,9 @@ const BugApprovalModalDialog: FC<BugApprovalModalProps> = ({
     setIsApproving(true);
     setModalError(null);
     try {
+      // The approval reads the list again, attachments included
       await onConfirmApprove(bug.id, changeOf(data));
-      onHide();
+      hideDialog();
     } catch (err) {
       setModalError(
         err instanceof Error && err.message !== ""

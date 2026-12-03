@@ -5,7 +5,7 @@ import {
 } from "@variamosple/variamos-components";
 import { MemoryRouter } from "react-router-dom";
 import * as LanguageRepository from "../api/LanguageRepository";
-import type { Language } from "../domain/Entity/Language";
+import { type Language, LanguageStatus } from "../domain/Entity/Language";
 import { useLanguageList } from "./useLanguageList";
 
 const mockPushToast = vi.fn();
@@ -107,6 +107,9 @@ describe("useLanguageList Hook", () => {
   });
 
   it("should handle performDeleteLanguage successfully", async () => {
+    vi.spyOn(LanguageRepository, "queryLanguages").mockResolvedValueOnce({
+      data: [{ id: 1, name: "Language One", stateAccept: "ACTIVE" }],
+    } as ResponseModel<Language[]>);
     const { result } = renderHook(() => useLanguageList(), {
       wrapper: MemoryRouter,
     });
@@ -172,5 +175,49 @@ describe("useLanguageList Hook", () => {
       );
     });
     expect(mockPushToast).not.toHaveBeenCalled();
+  });
+
+  it("activates the row read again, its new name kept (FEB-07)", async () => {
+    vi.spyOn(LanguageRepository, "queryLanguages").mockResolvedValueOnce({
+      data: [{ id: 1, name: "Renamed meanwhile", stateAccept: "PENDING" }],
+    } as ResponseModel<Language[]>);
+    const { result } = renderHook(() => useLanguageList(), {
+      wrapper: MemoryRouter,
+    });
+
+    await act(() =>
+      result.current.performStateChange(
+        { id: 1, name: "Language One", stateAccept: "PENDING" },
+        LanguageStatus.ACTIVE,
+      ),
+    );
+
+    expect(updateLanguageSpy).toHaveBeenCalledWith({
+      id: 1,
+      name: "Renamed meanwhile",
+      stateAccept: "ACTIVE",
+    });
+  });
+
+  it("changes nothing when the language left the page, and reads it again (FEB-07)", async () => {
+    vi.spyOn(LanguageRepository, "queryLanguages").mockResolvedValueOnce(
+      Object.assign(new ResponseModel<Language[]>("query"), { data: [] }),
+    );
+    const { result } = renderHook(() => useLanguageList(), {
+      wrapper: MemoryRouter,
+    });
+
+    await act(() =>
+      result.current.performStateChange(
+        { id: 1, name: "Language One", stateAccept: "ACTIVE" },
+        LanguageStatus.PENDING,
+      ),
+    );
+
+    expect(updateLanguageSpy).not.toHaveBeenCalled();
+    expect(mockOnPageChange).toHaveBeenCalledWith(1);
+    expect(mockPushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "danger" }),
+    );
   });
 });

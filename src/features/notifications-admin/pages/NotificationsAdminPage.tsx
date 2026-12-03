@@ -34,6 +34,8 @@ import {
   countNotificationRecipients,
   type DispatchNotificationRequest,
   dispatchNotification,
+  NOTIFICATION_BODY_MAX,
+  NOTIFICATION_TITLE_MAX,
 } from "../api/NotificationsAdminRepository";
 import { UserRecipientPicker } from "../components/UserRecipientPicker";
 
@@ -122,6 +124,12 @@ type Draft = ReturnType<typeof useNotificationDraft>;
 const invalidDraft = (draft: Draft): string | null => {
   if (!draft.text.title.trim() || !draft.text.body.trim()) {
     return "Please provide both title and message body.";
+  }
+  if (draft.text.title.length > NOTIFICATION_TITLE_MAX) {
+    return `The title may hold ${NOTIFICATION_TITLE_MAX.toLocaleString("en")} characters at most.`;
+  }
+  if (draft.text.body.length > NOTIFICATION_BODY_MAX) {
+    return `The message may hold ${NOTIFICATION_BODY_MAX.toLocaleString("en")} characters at most.`;
   }
   if (draft.audience === "role" && draft.selectedRoles.length === 0) {
     return "Please select at least one role.";
@@ -348,6 +356,7 @@ const AudienceTargets: FC<{
 
 const MessageFields: FC<{ draft: Draft }> = ({ draft }) => {
   const { title, setTitle, body, setBody } = draft.text;
+  const countId = useId();
   return (
     <>
       <Form.Group className="mb-3" controlId="notification-title">
@@ -357,6 +366,7 @@ const MessageFields: FC<{ draft: Draft }> = ({ draft }) => {
           placeholder="e.g., Scheduled Maintenance Alert"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          maxLength={NOTIFICATION_TITLE_MAX}
           required
         />
       </Form.Group>
@@ -369,8 +379,14 @@ const MessageFields: FC<{ draft: Draft }> = ({ draft }) => {
           placeholder="Enter the notification message here..."
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          maxLength={NOTIFICATION_BODY_MAX}
+          aria-describedby={countId}
           required
         />
+        <Form.Text id={countId} muted>
+          {body.length.toLocaleString("en")} /{" "}
+          {NOTIFICATION_BODY_MAX.toLocaleString("en")} characters
+        </Form.Text>
       </Form.Group>
     </>
   );

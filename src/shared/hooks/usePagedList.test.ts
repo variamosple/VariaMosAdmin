@@ -117,4 +117,45 @@ describe("usePagedList", () => {
     await act(() => result.current.loadData(new NameFilter("")));
     expect(result.current.listState.isFiltered).toBe(false);
   });
+
+  it("goes back to the last page when a deletion emptied the page (FEB-05)", async () => {
+    // 21 items by 10: page 3 held the 21st, now deleted
+    const page = (items: string[], totalCount: number) => {
+      const response = ok(items);
+      response.totalCount = totalCount;
+      return response;
+    };
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(page([], 20))
+      .mockResolvedValueOnce(page(["11", "20"], 20));
+    const { result } = renderHook(() =>
+      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    );
+
+    await act(() => result.current.loadData(new NameFilter("x", 3)));
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual(["11", "20"]);
+    });
+    const reloaded = query.mock.calls[1]?.[0] as NameFilter;
+    expect(reloaded).toBeInstanceOf(NameFilter);
+    expect(reloaded).toMatchObject({ name: "x", pageNumber: 2, pageSize: 10 });
+    expect(result.current.currentPage).toBe(2);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps an empty first page or an empty list as they are", async () => {
+    const query = vi.fn().mockResolvedValue(ok([]));
+    const { result } = renderHook(() =>
+      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    );
+
+    await act(() => result.current.loadData(new NameFilter(undefined, 1)));
+    await act(() => result.current.loadData(new NameFilter(undefined, 4)));
+
+    // No item at all: page 4 stays, and nothing is asked again
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(result.current.currentPage).toBe(4);
+  });
 });

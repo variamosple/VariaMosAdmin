@@ -287,6 +287,24 @@ describe("UserDetailsPage Component", () => {
     });
   });
 
+  it("reads the roles once, though every load gives a new filter (FEB-12)", async () => {
+    usePaginatedQueryMock.mockImplementation(() => ({
+      ...basePaginatedState,
+      filter: {},
+    }));
+    render(<UserDetailsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("user-details")).toHaveTextContent(
+        "User: John Doe",
+      );
+    });
+    expect(mockLoadUserRoles).toHaveBeenCalledOnce();
+    expect(mockLoadUserRoles).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-123", pageNumber: 1 }),
+    );
+  });
+
   // FEB-04: roles are given and taken with roles::assign, which the server
   // asks for, not with users::update
   it("shows the roles without changing them to an account that may only read", async () => {

@@ -1,6 +1,6 @@
 import { useSession } from "@variamosple/variamos-components";
 import { type FC, useCallback, useEffect, useState } from "react";
-import { Badge, Button, Spinner } from "react-bootstrap";
+import { Alert, Badge, Button, Spinner } from "react-bootstrap";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { useToast } from "@/shared/context/ToastContext";
 import {
@@ -27,6 +27,8 @@ export const AccountMfaSection: FC<AccountMfaSectionProps> = ({ userId }) => {
   const { user: operator } = useSession();
   const { pushToast } = useToast();
   const [status, setStatus] = useState<AccountMfaStatus | null>(null);
+  // Why the state could not be read: said, not left out (FEB-11)
+  const [problem, setProblem] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -36,7 +38,14 @@ export const AccountMfaSection: FC<AccountMfaSectionProps> = ({ userId }) => {
 
   const refresh = useCallback(() => {
     void getAccountMfaStatus(userId).then((response) => {
-      setStatus(response.errorCode ? null : (response.data ?? null));
+      const read = response.errorCode ? null : (response.data ?? null);
+      setStatus(read);
+      setProblem(
+        read
+          ? null
+          : response.message ||
+              "The state of the two-factor authentication could not be read.",
+      );
     });
   }, [userId]);
 
@@ -44,7 +53,22 @@ export const AccountMfaSection: FC<AccountMfaSectionProps> = ({ userId }) => {
     if (canReset) refresh();
   }, [canReset, refresh]);
 
-  if (!canReset || status === null) return null;
+  if (!canReset) return null;
+
+  if (status === null) {
+    return problem ? (
+      <section className="mt-3" aria-label={TITLE}>
+        <h2>{TITLE}</h2>
+        <hr />
+        <Alert variant="danger" className="d-flex align-items-center gap-3">
+          <span>{problem}</span>
+          <Button size="sm" variant="outline-danger" onClick={refresh}>
+            Retry
+          </Button>
+        </Alert>
+      </section>
+    ) : null;
+  }
 
   const onConfirm = () => {
     setShowConfirm(false);

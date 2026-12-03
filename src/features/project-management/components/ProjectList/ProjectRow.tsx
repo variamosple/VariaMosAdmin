@@ -18,7 +18,7 @@ import type { Project } from "@/features/project-management/domain/Entity/Projec
 import { ContactOwnerModal } from "@/shared/components/ContactOwnerModal";
 import { DateTime } from "@/shared/components/DateTime";
 import { IconButton } from "@/shared/components/IconButton";
-import { formatBoolean } from "@/shared/constants";
+import { formatBoolean, shownName } from "@/shared/constants";
 
 export interface ProjectRowProps {
   project: Project;
@@ -37,7 +37,7 @@ export const ProjectRowComponent: FC<ProjectRowProps> = ({
   return (
     <>
       <tr key={project.id}>
-        <td style={{ whiteSpace: "wrap" }}>{project.name}</td>
+        <td style={{ whiteSpace: "wrap" }}>{shownName(project.name)}</td>
 
         <td
           title={project.description}
@@ -97,7 +97,8 @@ export const ProjectRowComponent: FC<ProjectRowProps> = ({
               />
             ) : null}
 
-            {onProjectDelete ? (
+            {/* Deleting a deleted project again does nothing (FEB-14) */}
+            {onProjectDelete && !project.isDeleted ? (
               <IconButton
                 variant="danger"
                 onClick={() => onProjectDelete(project)}

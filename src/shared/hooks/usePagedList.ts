@@ -2,7 +2,7 @@ import {
   type ResponseModel,
   usePaginatedQuery,
 } from "@variamosple/variamos-components";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import type { PagedModel } from "@/shared/domain/Entity/PagedModel";
 
@@ -16,6 +16,31 @@ export interface ListState {
 }
 
 const PAGING_KEYS = new Set(["pageNumber", "pageSize"]);
+
+// The same filter on another page, with its class kept
+const onPage = <Filter extends PagedModel>(
+  filter: Filter,
+  page: number,
+): Filter => {
+  const copy: Filter = Object.create(Object.getPrototypeOf(filter));
+  return Object.assign(copy, filter, { pageNumber: page });
+};
+
+/**
+ * The last page that exists, when the page read is past it: after the only
+ * item of the last page was deleted, the list answers an empty page and a
+ * count of the items before it (FEB-05). Null when the page is right.
+ */
+const pageToFallBackTo = (
+  page: number,
+  pageSize: number,
+  itemCount: number,
+  totalCount: number,
+): number | null => {
+  if (page <= 1 || itemCount > 0 || totalCount <= 0) return null;
+  const lastPage = Math.ceil(totalCount / pageSize);
+  return lastPage < page ? lastPage : null;
+};
 
 // No filter yet is undefined at the first render, null after a reset
 const isFilterApplied = (filter: object | null | undefined) =>
@@ -60,8 +85,24 @@ export const usePagedList = <Filter extends PagedModel, Item>({
     initialFilter,
   });
   const { filter, loadData, isLoading } = paged;
-  // A mocked library hook may leave it out
+  // A mocked library hook may leave them out
   const error = paged.error ?? null;
+  const itemCount = paged.data?.length ?? 0;
+  const totalItems = paged.totalItems ?? 0;
+
+  // A page emptied by a deletion: show the last page that still has items
+  useEffect(() => {
+    if (isLoading || error !== null || !filter) return;
+    const page = pageToFallBackTo(
+      filter.pageNumber,
+      filter.pageSize,
+      itemCount,
+      totalItems,
+    );
+    if (page !== null) {
+      void loadData(onPage(filter, page));
+    }
+  }, [isLoading, error, filter, itemCount, totalItems, loadData]);
 
   const onRetry = useCallback(() => {
     if (filter) {

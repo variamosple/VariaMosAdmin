@@ -1,5 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
-import { parseResponse } from "@/shared/api/parseResponse";
+import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import type { User } from "../domain/Entity/User";
@@ -23,36 +23,27 @@ export const queryUserById = (userId: string): Promise<ResponseModel<User>> => {
 };
 
 export const disableUser = (userId: string): Promise<ResponseModel<void>> => {
+  const failure = `Error when trying to disable the user with id: ${userId}, please try again later.`;
+  // No data: an answer of another shape is an error (FEB-18)
   return ADMIN_CLIENT.put(`/v1/users/${userId}/disable`)
-    .then((response) => response.data)
-    .catch((error) =>
-      toErrorResponse(
-        error,
-        `Error when trying to disable the user with id: ${userId}, please try again later.`,
-      ),
-    );
+    .then((response) => parseResponse(noData, response.data, failure))
+    .catch((error) => toErrorResponse(error, failure));
 };
 
 export const enableUser = (userId: string): Promise<ResponseModel<void>> => {
+  const failure = `Error when trying to enable the user with id: ${userId}, please try again later.`;
+  // No data: an answer of another shape is an error (FEB-18)
   return ADMIN_CLIENT.put(`/v1/users/${userId}/enable`)
-    .then((response) => response.data)
-    .catch((error) =>
-      toErrorResponse(
-        error,
-        `Error when trying to enable the user with id: ${userId}, please try again later.`,
-      ),
-    );
+    .then((response) => parseResponse(noData, response.data, failure))
+    .catch((error) => toErrorResponse(error, failure));
 };
 
 export const deleteUser = (userId: string): Promise<ResponseModel<void>> => {
+  const failure = `Error when trying to delete the user with id: ${userId}, please try again later.`;
+  // No data: an answer of another shape is an error (FEB-18)
   return ADMIN_CLIENT.delete(`/v1/users/${userId}`)
-    .then((response) => response.data)
-    .catch((error) =>
-      toErrorResponse(
-        error,
-        `Error when trying to delete the user with id: ${userId}, please try again later.`,
-      ),
-    );
+    .then((response) => parseResponse(noData, response.data, failure))
+    .catch((error) => toErrorResponse(error, failure));
 };
 
 export const generateRecoveryLink = (

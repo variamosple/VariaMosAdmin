@@ -1,4 +1,6 @@
+import type { ResponseModel } from "@variamosple/variamos-components";
 import { useState } from "react";
+import { changeFreshRow } from "@/shared/api/freshRow";
 import { useToast } from "@/shared/context/ToastContext";
 import { useListChange } from "@/shared/hooks/useListChange";
 import {
@@ -73,9 +75,23 @@ const useLanguageDialogs = () => {
 
 type LanguageDialogs = ReturnType<typeof useLanguageDialogs>;
 
-const useLanguageChanges = (dialogs: LanguageDialogs, refresh: () => void) => {
+const useLanguageChanges = (
+  dialogs: LanguageDialogs,
+  refresh: () => void,
+  readCurrentPage: () => Promise<ResponseModel<Language[]>>,
+) => {
   const { pushToast } = useToast();
   const run = useListChange(refresh);
+  // A change of state applies to the row read again, not to the one the
+  // list read earlier: a name changed meanwhile is kept (FEB-07)
+  const stateChangeOf =
+    (language: Language, stateAccept: LanguageStatus) => () =>
+      changeFreshRow(
+        readCurrentPage,
+        language.id,
+        (row) => updateLanguage({ id: row.id, name: row.name, stateAccept }),
+        refresh,
+      );
 
   const performEditLanguage = (language: Partial<Language>) =>
     run({
@@ -101,12 +117,7 @@ const useLanguageChanges = (dialogs: LanguageDialogs, refresh: () => void) => {
     });
     if (language.id === undefined) return;
     void run({
-      request: () =>
-        updateLanguage({
-          id: language.id,
-          name: language.name,
-          stateAccept: LanguageStatus.DELETED,
-        }),
+      request: stateChangeOf(language, LanguageStatus.DELETED),
       messages: {
         title: "Language delete",
         success: "Language deleted (soft delete) successfully",
@@ -114,7 +125,20 @@ const useLanguageChanges = (dialogs: LanguageDialogs, refresh: () => void) => {
     });
   };
 
-  return { performEditLanguage, performDeleteLanguage };
+  // Activate or deactivate, from the row
+  const performStateChange = (
+    language: Language,
+    stateAccept: LanguageStatus.ACTIVE | LanguageStatus.PENDING,
+  ) =>
+    run({
+      request: stateChangeOf(language, stateAccept),
+      messages: {
+        title: "Language edit",
+        success: "Language updated successfully",
+      },
+    });
+
+  return { performEditLanguage, performDeleteLanguage, performStateChange };
 };
 
 export const useLanguageList = () => {
@@ -138,8 +162,10 @@ export const useLanguageList = () => {
   );
 
   const { setIsEditing, ...dialogs } = useLanguageDialogs();
-  const changes = useLanguageChanges({ ...dialogs, setIsEditing }, () =>
-    onPageChange(currentPage),
+  const changes = useLanguageChanges(
+    { ...dialogs, setIsEditing },
+    () => onPageChange(currentPage),
+    () => queryLanguages(filter ?? new LanguagesFilter()),
   );
 
   const onSearchReset = () => {

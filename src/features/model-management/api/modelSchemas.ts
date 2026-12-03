@@ -11,6 +11,12 @@ const absent = <T>(schema: z.ZodMiniType<T>) =>
     z.transform((value) => value ?? undefined),
   );
 
+// Text a row may lack, null or left out: read as "" (FEB-09)
+const textOrEmpty = z.pipe(
+  z.optional(z.nullable(z.string())),
+  z.transform((value) => value ?? ""),
+);
+
 const ownerSchema = z.looseObject({
   id: z.string(),
   name: z.pipe(
@@ -25,10 +31,11 @@ const ownerSchema = z.looseObject({
 
 export const modelSchema: z.ZodMiniType<Model> = z.looseObject({
   id: optionalText,
-  projectId: z.string(),
+  // A row stored without them is shown, not a failed page (FEB-09)
+  projectId: textOrEmpty,
   projectName: optionalText,
   engineeringType: optionalText,
-  name: z.string(),
+  name: textOrEmpty,
   type: optionalText,
   description: optionalText,
   author: optionalText,
