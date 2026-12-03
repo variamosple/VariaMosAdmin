@@ -55,7 +55,8 @@ describe("ModelRepository (EV-97, services of the other teams)", () => {
   it("gives an error, not a broken list, for a body of the wrong shape", async () => {
     server.use(
       http.get(projectsApi("/v1/admin/models"), () =>
-        HttpResponse.json(pythonEnvelope([{ id: "m-1" }])),
+        // A visibility given as text
+        HttpResponse.json(pythonEnvelope([{ id: "m-1", isPublic: "yes" }])),
       ),
     );
 

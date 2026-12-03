@@ -63,6 +63,11 @@ describe("ProjectSearchForm Component", () => {
         }),
       );
     });
+    // "Not deleted", the default of the service, is no filter (FEB-16)
+    expect(mockOnSubmit.mock.lastCall?.[0]).toMatchObject({
+      isDeleted: undefined,
+      includeDeleted: undefined,
+    });
   });
 
   it("handles dropdown change and triggers onSubmit", async () => {

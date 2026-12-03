@@ -1,6 +1,7 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
+import { MAX_PAGE_SIZE } from "@/shared/domain/Entity/PagedModel";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import type { Role } from "../domain/Entity/Role";
 import { RolesFilter } from "../domain/Entity/RolesFilter";
@@ -15,8 +16,8 @@ export const queryRoles = (
     .catch((error) => toErrorResponse(error, failure));
 };
 
-// Enough for every role to be offered as a choice: roles are few
-const ROLE_CHOICES_PAGE_SIZE = 100;
+// Roles are few: the largest page the service gives holds them all
+const ROLE_CHOICES_PAGE_SIZE = MAX_PAGE_SIZE;
 
 /** The roles offered as a choice, for example as the audience of a message. */
 export const queryRoleChoices = (): Promise<ResponseModel<Role[]>> =>

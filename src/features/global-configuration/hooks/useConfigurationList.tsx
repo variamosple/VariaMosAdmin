@@ -158,6 +158,14 @@ export const useConfigurationList = () => {
   }, [localConfigs, originalConfigs]);
 
   const isDirty = modifiedKeys.length > 0;
+
+  // The values edited and not saved, by key
+  const pendingEdits = () =>
+    Object.fromEntries(
+      localConfigs
+        .filter((config) => modifiedKeys.includes(config.key))
+        .map((config) => [config.key, config.value]),
+    );
   // Settings edited and not saved keep the page (TRV-65)
   useUnsavedInput(isDirty);
 
@@ -193,6 +201,7 @@ export const useConfigurationList = () => {
     setLocalValue,
     discardChanges,
     saveChanges,
-    refresh: () => loadData(),
+    // A new setting does not drop the edits not saved yet (FEB-06)
+    refresh: () => loadData(pendingEdits()),
   };
 };

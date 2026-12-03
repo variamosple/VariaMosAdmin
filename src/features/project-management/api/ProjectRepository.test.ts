@@ -51,7 +51,8 @@ describe("ProjectRepository (EV-97, services of the other teams)", () => {
     const response = await queryProjects(new ProjectsFilter());
 
     expect(response.errorCode).toBeFalsy();
-    expect(response.data?.[0]?.date).toBe("2026-02-10T09:15:00");
+    // Sent without its offset, read as UTC (FEB-15)
+    expect(response.data?.[0]?.date).toBe("2026-02-10T09:15:00Z");
     expect(response.data?.[0]?.owners).toBeUndefined();
   });
 

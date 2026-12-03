@@ -62,23 +62,18 @@ const useRolesOfUser = () =>
 
 type RolesOfUser = ReturnType<typeof useRolesOfUser>;
 
-// The roles of the account, read again when it changes
+// The roles of the account, read again when it changes; not when the
+// filter does, which every load replaces: that read them twice (FEB-12)
 const useUserRolesLoad = (
   userIdParam: string | undefined,
   roles: RolesOfUser,
 ) => {
-  const { loadData, filter } = roles;
+  const { loadData } = roles;
   useEffect(() => {
     if (userIdParam) {
-      const updated = filter
-        ? Object.assign(filter, {
-            userId: userIdParam,
-          })
-        : new UserRoleFilter(userIdParam);
-
-      void loadData(updated);
+      void loadData(new UserRoleFilter(userIdParam));
     }
-  }, [userIdParam, loadData, filter]);
+  }, [userIdParam, loadData]);
 };
 
 // Assigning a role to the account, and removing one

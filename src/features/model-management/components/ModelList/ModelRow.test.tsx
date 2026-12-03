@@ -182,5 +182,14 @@ describe("ModelRowComponent", () => {
     expect(
       screen.queryByTitle("Toggle model visibility (Public/Private)"),
     ).not.toBeInTheDocument();
+    // Deleting it again would do nothing (FEB-14)
+    expect(screen.queryByTitle("Delete model")).not.toBeInTheDocument();
+    expect(screen.getByTitle("Edit model")).toBeInTheDocument();
+  });
+
+  it("names a model stored without a name (FEB-09)", () => {
+    renderComponent({ ...sampleModel, name: "" });
+
+    expect(screen.getByText("(unnamed)")).toBeInTheDocument();
   });
 });

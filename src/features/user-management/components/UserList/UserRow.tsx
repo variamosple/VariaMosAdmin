@@ -1,6 +1,13 @@
 import { useQuery, useRouter } from "@variamosple/variamos-components";
-import { type FC, useEffect, useState } from "react";
-import { Accordion, Badge, ButtonGroup, Spinner } from "react-bootstrap";
+import { type FC, useCallback, useEffect, useState } from "react";
+import {
+  Accordion,
+  Alert,
+  Badge,
+  Button,
+  ButtonGroup,
+  Spinner,
+} from "react-bootstrap";
 import {
   Ban,
   CheckCircle,
@@ -43,24 +50,21 @@ export const UserRowComponent: FC<UserRowProps> = ({
     loadData,
     isLoading,
     data = [],
-    filter,
     isLoaded,
+    // A mocked library hook may leave it out
+    error = null,
   } = useQuery<UserRoleFilter, RoleDetails[]>({
     queryFunction: queryUserRolesDetails,
     initialFilter: new UserRoleFilter(user.id),
   });
 
-  useEffect(() => {
-    if (show && user.id && !isLoading && !isLoaded) {
-      const updated = !filter
-        ? new UserRoleFilter(user.id)
-        : Object.assign(filter, {
-            userId: user.id,
-          });
+  const loadRoles = useCallback(() => {
+    if (user.id) void loadData(new UserRoleFilter(user.id));
+  }, [user.id, loadData]);
 
-      void loadData(updated);
-    }
-  }, [show, user, loadData, filter, isLoading, isLoaded]);
+  useEffect(() => {
+    if (show && !isLoading && !isLoaded) loadRoles();
+  }, [show, loadRoles, isLoading, isLoaded]);
 
   return (
     <>
@@ -167,7 +171,12 @@ export const UserRowComponent: FC<UserRowProps> = ({
       {show ? (
         <tr>
           <td colSpan={8}>
-            <RolesDetails isLoading={isLoading} roles={data} />
+            <RolesDetails
+              isLoading={isLoading}
+              roles={data}
+              error={error}
+              onRetry={loadRoles}
+            />
           </td>
         </tr>
       ) : null}
@@ -178,9 +187,16 @@ export const UserRowComponent: FC<UserRowProps> = ({
 interface RolesDetailsProps {
   isLoading: boolean;
   roles: RoleDetails[];
+  error: string | null;
+  onRetry: () => void;
 }
 
-const RolesDetails: FC<RolesDetailsProps> = ({ isLoading, roles }) => {
+const RolesDetails: FC<RolesDetailsProps> = ({
+  isLoading,
+  roles,
+  error,
+  onRetry,
+}) => {
   if (isLoading) {
     return (
       <div className="w-100 text-center my-3">
@@ -190,6 +206,18 @@ const RolesDetails: FC<RolesDetailsProps> = ({ isLoading, roles }) => {
           variant="primary"
         />
       </div>
+    );
+  }
+
+  // A failed read is not an account without roles (FEB-11)
+  if (error) {
+    return (
+      <Alert variant="danger" className="d-flex align-items-center gap-3 m-0">
+        <span>{error}</span>
+        <Button size="sm" variant="outline-danger" onClick={onRetry}>
+          Retry
+        </Button>
+      </Alert>
     );
   }
 

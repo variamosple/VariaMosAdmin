@@ -121,4 +121,12 @@ describe("ProjectRowComponent", () => {
 
     expect(screen.getByText("No product lines registered")).toBeInTheDocument();
   });
+
+  it("offers no deletion of a deleted project, and names one stored without a name (FEB-14, FEB-09)", () => {
+    renderComponent({ ...sampleProject, name: undefined, isDeleted: true });
+
+    expect(screen.queryByTitle("Delete project")).toBeNull();
+    expect(screen.getByTitle("Edit project")).toBeTruthy();
+    expect(screen.getByText("(unnamed)")).toBeTruthy();
+  });
 });

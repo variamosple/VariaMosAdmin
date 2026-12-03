@@ -108,6 +108,8 @@ describe("LanguageRowComponent", () => {
     );
 
     expect(screen.queryByTitle("Delete language")).not.toBeInTheDocument();
+    // Its edition would bring it back unseen (FEB-21)
+    expect(screen.queryByTitle("Edit language")).not.toBeInTheDocument();
   });
 
   it("triggers onLanguageActivate when the activate button is clicked", async () => {

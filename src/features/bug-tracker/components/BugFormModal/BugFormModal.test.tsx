@@ -244,6 +244,34 @@ describe("BugFormModal Component", () => {
     });
   });
 
+  it("keeps no file the service would refuse, and says why (FEA-18)", async () => {
+    render(
+      <BugFormModal
+        show={true}
+        onHide={mockOnHide}
+        onSubmit={mockOnSubmit}
+        repos={sampleRepos}
+        categories={sampleCategories}
+        isSubmitting={false}
+        mode="user"
+      />,
+    );
+    const fileInput = screen.getByLabelText(/Attachment \(Optional\)/i);
+    expect(fileInput).toHaveAttribute(
+      "accept",
+      expect.stringContaining(".png"),
+    );
+
+    const big = new File(["x"], "capture.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
+    await userEvent.upload(fileInput, big);
+
+    expect(
+      screen.getByText("The file exceeds the 5 MB limit."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Selected file/)).not.toBeInTheDocument();
+  });
+
   it("shows the error of the last submission inside the form", () => {
     render(
       <BugFormModal

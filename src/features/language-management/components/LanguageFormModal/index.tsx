@@ -4,6 +4,7 @@ import { Form } from "react-bootstrap";
 import type { DefaultValues } from "react-hook-form";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { FormModal } from "@/shared/components/FormModal";
+import { NAME_MAX_LENGTH, nameRules } from "@/shared/domain/NameRules";
 import { useFormModal } from "@/shared/hooks/useFormModal";
 import type { Language } from "../../domain/Entity/Language";
 
@@ -16,6 +17,26 @@ export interface LanguageFormModalProps {
   isLoading: boolean;
   submitText?: string;
 }
+
+// The states the form offers; the state the language has is kept among
+// them, so that saving a name never changes it unseen (FEB-21)
+const STATE_CHOICES: string[] = ["ACTIVE", "PENDING"];
+
+const stateLabelOf = (state: string) =>
+  state.charAt(0) + state.slice(1).toLowerCase().replaceAll("_", " ");
+
+const StateOptions: FC<{ current?: string }> = ({ current }) => (
+  <>
+    {current && !STATE_CHOICES.includes(current) ? (
+      <option value={current}>{stateLabelOf(current)} (current)</option>
+    ) : null}
+    {STATE_CHOICES.map((state) => (
+      <option key={state} value={state}>
+        {stateLabelOf(state)}
+      </option>
+    ))}
+  </>
+);
 
 // A copy: the form never writes into the edited language
 const languageFields = (language?: Language): DefaultValues<Language> => ({
@@ -63,7 +84,8 @@ const LanguageFormModalDialog: FC<LanguageFormModalProps> = ({
           type="text"
           className="form-control"
           placeholder="Language name"
-          {...register("name", { required: "Language name is required" })}
+          maxLength={NAME_MAX_LENGTH}
+          {...register("name", nameRules("Language"))}
           isInvalid={Boolean(errors.name)}
         />
         <Form.Control.Feedback type="invalid">
@@ -78,8 +100,7 @@ const LanguageFormModalDialog: FC<LanguageFormModalProps> = ({
           aria-label="State"
           {...register("stateAccept")}
         >
-          <option value="ACTIVE">Active</option>
-          <option value="PENDING">Pending</option>
+          <StateOptions current={defaultValue?.stateAccept} />
         </Form.Select>
       </Form.Group>
     </FormModal>

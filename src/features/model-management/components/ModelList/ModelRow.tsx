@@ -13,7 +13,7 @@ import type { Model } from "@/features/model-management/domain/Entity/Model";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { ContactOwnerModal } from "@/shared/components/ContactOwnerModal";
 import { IconButton } from "@/shared/components/IconButton";
-import { formatBoolean } from "@/shared/constants";
+import { formatBoolean, shownName } from "@/shared/constants";
 
 export interface ModelRowProps {
   model: Model;
@@ -62,7 +62,8 @@ const ModelActions: FC<ModelActionsProps> = (props) => {
         />
       ) : null}
 
-      {onModelDelete ? (
+      {/* Deleting a deleted model again does nothing (FEB-14) */}
+      {onModelDelete && !model.isDeleted ? (
         <IconButton
           variant="danger"
           onClick={() => onModelDelete(model)}
@@ -115,7 +116,7 @@ const ToggleConfirmations: FC<ToggleConfirmationsProps> = (props) => {
       <ConfirmationModal
         show={asked === "level"}
         title="Change model level"
-        message={`Change the level of the model "${model.name}" to ${model.modelLevel === "application" ? "Domain Model" : "Application Model"}?`}
+        message={`Change the level of the model "${shownName(model.name)}" to ${model.modelLevel === "application" ? "Domain Model" : "Application Model"}?`}
         confirmLabel="Change level"
         confirmButtonVariant="warning"
         onConfirm={() => {
@@ -128,7 +129,7 @@ const ToggleConfirmations: FC<ToggleConfirmationsProps> = (props) => {
       <ConfirmationModal
         show={asked === "visibility"}
         title="Change model visibility"
-        message={`Make the model "${model.name}" ${model.isPublic ? "private" : "public"}?`}
+        message={`Make the model "${shownName(model.name)}" ${model.isPublic ? "private" : "public"}?`}
         confirmLabel={model.isPublic ? "Make private" : "Make public"}
         confirmButtonVariant="secondary"
         onConfirm={() => {
@@ -150,7 +151,7 @@ export const ModelRowComponent: FC<ModelRowProps> = (props) => {
   return (
     <>
       <tr>
-        <td style={{ whiteSpace: "wrap" }}>{model.name}</td>
+        <td style={{ whiteSpace: "wrap" }}>{shownName(model.name)}</td>
         <TruncatedCell text={model.description} />
         <TruncatedCell text={model.author} />
         <TruncatedCell text={model.source} />
@@ -209,7 +210,7 @@ const ModelDetails: FC<ModelDetailsProps> = ({ model, onContactClick }) => {
           Name
         </Col>
 
-        <Col xs={10}>{model.name}</Col>
+        <Col xs={10}>{shownName(model.name)}</Col>
       </Row>
       <Row className="mb-2">
         <Col xs={2} className="fw-bold">

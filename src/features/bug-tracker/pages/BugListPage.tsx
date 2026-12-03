@@ -302,6 +302,7 @@ const BugListPageComponent: FC = () => {
         show={Boolean(bugToApprove)}
         bug={bugToApprove}
         onHide={() => setBugToApprove(null)}
+        onAttachmentsChanged={() => bugList.refreshBugs()}
         onConfirmApprove={bugList.handleApprove}
         repos={repos}
         categories={categories}

@@ -242,7 +242,7 @@ describe("UserRowComponent", () => {
     expect(screen.getByText("No roles found")).toBeInTheDocument();
   });
 
-  it("should call loadData using existing filter when toggling details", async () => {
+  it("loads the roles of the account when its details open", async () => {
     const user = userEvent.setup();
     const existingFilter = { userId: "some-other-id" };
     useQueryMock.mockReturnValue({
@@ -264,6 +264,36 @@ describe("UserRowComponent", () => {
     const toggleBtn = screen.getByTitle("Show/Hide permissions");
     await user.click(toggleBtn);
 
+    expect(mockLoadData).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: mockUserActive.id }),
+    );
+  });
+
+  it("shows a failed read of the roles with Retry, not 'No roles found' (FEB-11)", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockReturnValue({
+      loadData: mockLoadData,
+      isLoading: false,
+      data: undefined,
+      filter: {},
+      isLoaded: true,
+      error: "The roles could not be read.",
+    });
+
+    render(
+      <table>
+        <tbody>
+          <UserRowComponent {...defaultProps} user={mockUserActive} />
+        </tbody>
+      </table>,
+    );
+    await user.click(screen.getByTitle("Show/Hide permissions"));
+
+    expect(
+      screen.getByText("The roles could not be read."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No roles found")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(mockLoadData).toHaveBeenCalledWith(
       expect.objectContaining({ userId: mockUserActive.id }),
     );
