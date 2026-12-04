@@ -120,6 +120,30 @@ describe("useListQueryState", () => {
     expect(router.state.historyAction).toBe("POP");
   });
 
+  // FRS-19: the page read by hand was normalized by a new entry; Back came
+  // back to it, and the list went forward again at once
+  it.each(["page=1", "page=0", "page=abc"])(
+    "replaces an address with %s by its normal form, without a new entry",
+    async (page) => {
+      const router = renderAt(`/list?name=jane&${page}`);
+
+      expect(
+        await screen.findByText("address: ?name=jane"),
+      ).toBeInTheDocument();
+      expect(router.state.historyAction).toBe("REPLACE");
+    },
+  );
+
+  it("still adds an entry for the next page after a normalized address", async () => {
+    const router = renderAt("/list?page=0");
+    await screen.findByText("address:");
+
+    act(() => controls.page(2));
+
+    expect(await screen.findByText("address: ?page=2")).toBeInTheDocument();
+    expect(router.state.historyAction).toBe("PUSH");
+  });
+
   it("replaces the entry on a search, and the page starts again", async () => {
     const router = renderAt("/list?page=3");
     await screen.findByText("items: all p3");

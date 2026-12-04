@@ -175,6 +175,43 @@ describe("useSearchableOptions", () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
+  // FRS-19: a failed page says why, instead of "No options available"
+  it.each([
+    [
+      "the message of an error answer",
+      async () => new ResponseModel<Item[]>("t").withError(500, "Unavailable"),
+      "Unavailable",
+    ],
+    [
+      "a message of its own for a request that throws",
+      async (): Promise<ResponseModel<Item[]>> => {
+        throw new Error("Network down");
+      },
+      "The options could not be loaded.",
+    ],
+  ])("gives %s", async (_, answer, message) => {
+    const { result } = renderOptions(vi.fn(answer));
+
+    await waitFor(() => expect(result.current.optionsError).toBe(message));
+  });
+
+  it("forgets the failure once a search answers", async () => {
+    const query = vi
+      .fn(server)
+      .mockImplementationOnce(async () =>
+        new ResponseModel<Item[]>("t").withError(500, "Unavailable"),
+      );
+    const { result } = renderOptions(query);
+    await waitFor(() =>
+      expect(result.current.optionsError).toBe("Unavailable"),
+    );
+
+    act(() => result.current.onSearchChange("users"));
+
+    await waitFor(() => expect(result.current.options).toHaveLength(1));
+    expect(result.current.optionsError).toBeUndefined();
+  });
+
   it("shows the chosen label and the whole list again once an option is chosen", async () => {
     const { result } = renderOptions();
     act(() => result.current.onSearchChange("users"));

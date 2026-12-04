@@ -38,13 +38,26 @@ export const useToast = (): ToastContextType => {
   return context;
 };
 
+// The most toasts shown at once: errors stay until closed, so without a
+// bound they would pile up over the page (FRS-19)
+const MAX_TOASTS = 5;
+
+// crypto.randomUUID exists only in a secure context: a kit served over HTTP
+// under another name than localhost would break every toast (FRS-19)
+let lastToastId = 0;
+const nextToastId = () => {
+  lastToastId += 1;
+  return `toast-${lastToastId}`;
+};
+
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toasts, setToasts] = useState<ToastType[]>([]);
 
   const pushToast = useCallback((toast: Omit<ToastType, "id">) => {
-    const id = crypto.randomUUID();
+    const id = nextToastId();
+    // The oldest goes first when the bound is reached
     setToasts((prev) => [
-      ...prev,
+      ...prev.slice(-(MAX_TOASTS - 1)),
       { delay: 5000, variant: "light", ...toast, id },
     ]);
 

@@ -43,6 +43,7 @@ export const RolePermissionForm: FC<RolePermissionFormProps> = ({
   useUnsavedInput(selectedOption.value !== NO_OPTION.value);
   const {
     options: permissionOptions,
+    optionsError,
     isFetching,
     lastOptionRef,
     searchInput,
@@ -86,6 +87,7 @@ export const RolePermissionForm: FC<RolePermissionFormProps> = ({
                 onOptionChosen(option);
               }}
               isFetchingOptions={isFetching}
+              optionsError={optionsError}
               lastOptionRef={lastOptionRef}
               isSearchable={true}
               searchInput={searchInput}

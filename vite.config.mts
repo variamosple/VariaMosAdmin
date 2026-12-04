@@ -69,7 +69,4 @@ export default defineConfig({
     },
   },
   base: "/variamos_admin/",
-  define: {
-    "process.env.PUBLIC_URL": JSON.stringify("/variamos_admin/"),
-  },
 });

@@ -68,10 +68,9 @@ test.describe("Account details by rights (FEB-04, FRS-27)", () => {
     await page.getByRole("button", { name: "Assign role" }).click();
 
     await expect(page.getByText("Role is required")).toBeVisible();
-    await expect(page.locator("button.form-select")).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
+    await expect(
+      page.getByRole("combobox", { name: "Select a role" }),
+    ).toHaveAttribute("aria-invalid", "true");
     expect(assigned).toBe(0);
   });
 });

@@ -58,6 +58,33 @@ describe("PersonalInformationUpdateForModal Component", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  // FRS-19: an empty list without a word, and no new try, hid the failure
+  it("says why the countries could not be loaded, and loads them again on Retry", async () => {
+    mockLoadData.mockResolvedValue(undefined);
+    useQueryMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isLoaded: true,
+      error: "The countries could not be loaded.",
+      loadData: mockLoadData,
+    });
+    render(
+      <PersonalInformationUpdateForModal
+        onUpdatePersonalInformationSubmit={mockOnSubmit}
+        showModal={true}
+        onClose={mockOnClose}
+        isLoading={false}
+      />,
+    );
+
+    expect(
+      screen.getByText("The countries could not be loaded."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(mockLoadData).toHaveBeenCalledWith(null);
+  });
+
   it("renders modal structure and calls loadData if countries not loaded", async () => {
     useQueryMock.mockReturnValue({
       data: [],

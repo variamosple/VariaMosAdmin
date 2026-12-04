@@ -274,6 +274,51 @@ describe("MyAccountPage Component", () => {
     });
   });
 
+  // FRS-19: read again after "Edit information", the page stays mounted;
+  // the loading page unmounted the time zone and its unsaved choice
+  it("reads the account again without unmounting the page", async () => {
+    let reads = 0;
+    server.use(
+      http.get(apiTarget("/auth/my-account"), () => {
+        reads++;
+        return HttpResponse.json({ data: mockUser });
+      }),
+    );
+    render(<MyAccountPage />);
+    const heading = await screen.findByRole("heading", { name: "My account" });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /edit information/i }));
+    await user.click(screen.getByText("Submit Info Update"));
+    await waitFor(() => expect(reads).toBe(2));
+
+    expect(heading.isConnected).toBe(true);
+    expect(screen.getByRole("heading", { name: "My account" })).toBe(heading);
+  });
+
+  it("keeps the account shown when it cannot be read again", async () => {
+    let reads = 0;
+    server.use(
+      http.get(apiTarget("/auth/my-account"), () => {
+        reads++;
+        return reads === 1
+          ? HttpResponse.json({ data: mockUser })
+          : HttpResponse.json({ errorCode: "SYSTEM_ERROR" }, { status: 500 });
+      }),
+    );
+    render(<MyAccountPage />);
+    await screen.findByText("John Doe");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /edit information/i }));
+    await user.click(screen.getByText("Submit Info Update"));
+
+    expect(
+      await screen.findByRole("button", { name: "Retry" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("John Doe")).toBeInTheDocument();
+  });
+
   it("closes modals on cancel/close click", async () => {
     render(<MyAccountPage />);
 

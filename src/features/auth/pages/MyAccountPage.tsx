@@ -37,8 +37,10 @@ const useMyAccount = (canRead: boolean) => {
     setIsLoading(true);
     void getMyAccount()
       .then((response) => {
-        setProblem(loadProblemOf(response));
-        setUser(response.data);
+        const failed = loadProblemOf(response);
+        setProblem(failed);
+        // A failed read again keeps the account shown (FRS-19)
+        if (!failed) setUser(response.data);
       })
       .finally(() => setIsLoading(false));
   }, []);
@@ -180,10 +182,13 @@ const MyAccountPageComponent: FC = () => {
   );
 
   if (!canRead) return <NoAccount />;
-  if (isLoading) return <LoadingPage />;
+  // Read again after a change, the page stays: the two-factor card and the
+  // time zone are not unmounted, and a zone chosen but not saved is kept
+  // (FRS-19)
+  if (isLoading && !user) return <LoadingPage />;
 
   // A failed read shows its message, not empty fields (UX-24)
-  if (problem) {
+  if (problem && !user) {
     return (
       <Container fluid="sm" className="my-2">
         <h1>My account</h1>
@@ -208,6 +213,10 @@ const MyAccountPageComponent: FC = () => {
       </div>
 
       <hr />
+
+      {problem ? (
+        <LoadProblem problem={problem} item="account" onRetry={queryUser} />
+      ) : null}
 
       <AccountFields
         user={user}

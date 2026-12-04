@@ -9,6 +9,8 @@ export type SelectProps<T> = {
   handleSelect: (option: SelectOptionProps<T>) => void;
   placeholder?: string;
   isFetchingOptions?: boolean;
+  /** Why the last page of options could not be loaded (FRS-19). */
+  optionsError?: string;
   isSearchable?: boolean;
   searchInput?: string;
   lastOptionRef?: (node: Element | null) => void;

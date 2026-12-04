@@ -1,42 +1,29 @@
 const { Client } = require("pg");
-const fs = require("node:fs");
-const path = require("node:path");
-const dotenv = require("dotenv");
 const crypto = require("node:crypto");
 
-// Load environment variables from the backend development.env to avoid hardcoding credentials
-let envPath = path.resolve(
-  __dirname,
-  "../../../../variamos_ms_admin/env/development.env",
-);
-if (!fs.existsSync(envPath)) {
-  // Fallback for when running in a nested git worktree (.worktrees/feature-name)
-  const worktreeEnvPath = path.resolve(
-    __dirname,
-    "../../../../../../variamos_ms_admin/env/development.env",
-  );
-  if (fs.existsSync(worktreeEnvPath)) {
-    envPath = worktreeEnvPath;
-  }
-}
+// The database of the test containers (docker-compose.test.yml). These
+// helpers delete and rewrite accounts and tokens: they only reach a local
+// database named VariamosDB, read from E2E_DB_* alone (FRS-25). The
+// development.env of the admin service is never read: it may name a
+// shared database, or one opened through a tunnel.
+const TEST_DATABASE = "VariamosDB";
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
-let dbConfig = {
-  user: "variamos_admin",
-  host: "127.0.0.1",
-  database: "VariamosDB",
-  password: "variamos_db_password",
-  port: 5432,
+const dbConfig = {
+  host: process.env.E2E_DB_HOST || "127.0.0.1",
+  port: Number.parseInt(process.env.E2E_DB_PORT || "5432", 10),
+  database: process.env.E2E_DB_NAME || TEST_DATABASE,
+  user: process.env.E2E_DB_USER || "variamos_admin",
+  password: process.env.E2E_DB_PASSWORD || "variamos_db_password",
 };
 
-if (fs.existsSync(envPath)) {
-  const envConfig = dotenv.parse(fs.readFileSync(envPath));
-  dbConfig = {
-    user: envConfig.DB_USER || dbConfig.user,
-    host: envConfig.DB_HOST || dbConfig.host,
-    database: envConfig.DB_DATABASE || dbConfig.database,
-    password: envConfig.DB_PASSWORD || dbConfig.password,
-    port: Number.parseInt(envConfig.DB_PORT || dbConfig.port, 10),
-  };
+if (!LOCAL_HOSTS.has(dbConfig.host)) {
+  throw new Error("E2E_DB_HOST must be a local host (127.0.0.1 or localhost).");
+}
+if (dbConfig.database !== TEST_DATABASE) {
+  throw new Error(
+    `E2E_DB_NAME must be the database of the test containers, ${TEST_DATABASE}.`,
+  );
 }
 
 /**
