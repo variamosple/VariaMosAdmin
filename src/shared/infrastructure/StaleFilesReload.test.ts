@@ -56,19 +56,25 @@ describe("reloadOnStaleFiles", () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["beforeunload", "pagehide"])(
-    "does not reload once the page is being left (%s)",
-    (leaving) => {
-      target.dispatchEvent(new Event(leaving));
+  it("does not reload once the page is being left", () => {
+    target.dispatchEvent(new Event("pagehide"));
 
-      const event = fail();
+    const event = fail();
 
-      expect(reload).not.toHaveBeenCalled();
-      expect(event.defaultPrevented).toBe(false);
-      // Not counted: a real reload just after is still allowed
-      expect(storage.getItem(RELOADED_AT_KEY)).toBeNull();
-    },
-  );
+    expect(reload).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    // Not counted: a real reload just after is still allowed
+    expect(storage.getItem(RELOADED_AT_KEY)).toBeNull();
+  });
+
+  // FRS-07: "Stay on page" after beforeunload left the reload off for good
+  it("still reloads when the user stays on the page", () => {
+    target.dispatchEvent(new Event("beforeunload"));
+
+    fail();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 
   it("reloads again when the page comes back from the back-forward cache", () => {
     target.dispatchEvent(new Event("pagehide"));

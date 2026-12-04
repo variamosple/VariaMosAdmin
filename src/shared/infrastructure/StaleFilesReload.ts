@@ -14,8 +14,10 @@ export interface ReloadTarget extends EventTarget {
  *
  * Leaving the page cancels the files still loading, and Safari (WebKit)
  * reports each of them as a load error: a reload then would replace the
- * page the user is going to. From the start of leaving, errors are ignored;
- * a page shown again from the back-forward cache listens to them again.
+ * page the user is going to. Once the page hides, errors are ignored; a page
+ * shown again from the back-forward cache listens to them again. Not from
+ * beforeunload: a user who answers "Stay on page" does not leave, and the
+ * reload would stay off for the rest of the visit (FRS-07).
  */
 export const reloadOnStaleFiles = (
   win: ReloadTarget = window,
@@ -25,7 +27,6 @@ export const reloadOnStaleFiles = (
   const leave = () => {
     leaving = true;
   };
-  win.addEventListener("beforeunload", leave);
   win.addEventListener("pagehide", leave);
   win.addEventListener("pageshow", (event) => {
     if ("persisted" in event && event.persisted) leaving = false;

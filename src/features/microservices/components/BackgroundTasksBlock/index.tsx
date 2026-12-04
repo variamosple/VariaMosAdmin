@@ -1,37 +1,27 @@
-import { type FC, useEffect, useId, useState } from "react";
+import { type FC, useId } from "react";
 import { getBackgroundTasks } from "../../api/MicroServiceRepository";
-import {
-  type BackgroundTaskLine,
-  backgroundTaskLinesOf,
-} from "../../domain/backgroundTasks";
+import { backgroundTaskLinesOf } from "../../domain/backgroundTasks";
+import { notReadAgainSince, useLastReading } from "../../hooks/useLastReading";
 
 /**
  * The background tasks of the admin and their last runs, under the backup
- * line (ADM-N34). Loaded again with the list; nothing is shown when they
- * cannot be read.
+ * line (ADM-N34). Loaded again with the list; a failed reading keeps the
+ * last runs, said as not read again (FEA-15).
  */
 export const BackgroundTasksBlock: FC<{ refreshedAt: Date }> = ({
   refreshedAt,
 }) => {
-  const [lines, setLines] = useState<BackgroundTaskLine[]>([]);
-  const refreshedAtMs = refreshedAt.getTime();
+  const { reading, failed } = useLastReading(getBackgroundTasks, refreshedAt);
   const titleId = useId();
 
-  useEffect(() => {
-    let current = true;
-    void getBackgroundTasks().then((response) => {
-      if (!current) return;
-      setLines(
-        response.data && !response.errorCode
-          ? backgroundTaskLinesOf(response.data, new Date(refreshedAtMs))
-          : [],
-      );
-    });
-    return () => {
-      current = false;
-    };
-  }, [refreshedAtMs]);
-
+  if (!reading) {
+    return failed ? (
+      <p className="small mb-3 text-muted">
+        The background tasks cannot be read.
+      </p>
+    ) : null;
+  }
+  const lines = backgroundTaskLinesOf(reading.data, reading.readAt);
   if (lines.length === 0) return null;
   const isFailing = lines.some((line) => line.failing);
   return (
@@ -54,6 +44,9 @@ export const BackgroundTasksBlock: FC<{ refreshedAt: Date }> = ({
           ))}
         </ul>
       </div>
+      {failed ? (
+        <p className="text-muted mb-0">{notReadAgainSince(reading.readAt)}</p>
+      ) : null}
     </section>
   );
 };

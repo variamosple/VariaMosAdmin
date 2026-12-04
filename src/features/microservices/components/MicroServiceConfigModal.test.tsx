@@ -462,6 +462,89 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     expect(screen.getByPlaceholderText(/KEY_NAME/i)).toHaveValue("LOG_LEVEL");
   });
 
+  // FEA-19: a failed reading was shown as "no parameters", open to adding
+  describe("when the parameters cannot be read", () => {
+    const failOnce = () =>
+      vi
+        .mocked(MicroServiceRepository.getMicroServiceConfigurations)
+        .mockResolvedValueOnce(
+          new ResponseModel<MicroServiceConfigItem[]>().withError(
+            503,
+            "Unavailable",
+          ),
+        );
+    const renderModal = () =>
+      render(
+        <MicroServiceConfigModal
+          show={true}
+          serviceName="ms_admin"
+          displayName="Administration Service"
+          onHide={vi.fn()}
+        />,
+      );
+
+    it("says so, without the empty state, and blocks adding", async () => {
+      failOnce();
+      renderModal();
+
+      expect(
+        await screen.findByText(
+          "The parameters of this service cannot be read.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/No custom configuration parameters found/i),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Add parameter/i }),
+      ).toBeDisabled();
+    });
+
+    it("reads them again on Retry", async () => {
+      const user = userEvent.setup();
+      failOnce();
+      renderModal();
+
+      await user.click(await screen.findByRole("button", { name: "Retry" }));
+
+      expect(await screen.findByText("MAX_CONNECTIONS")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Add parameter/i }),
+      ).toBeEnabled();
+    });
+  });
+
+  // FEA-19: the same route wrote over the existing value
+  it("refuses to add a key that exists, and sends nothing", async () => {
+    const user = userEvent.setup();
+    render(
+      <MicroServiceConfigModal
+        show={true}
+        serviceName="ms_admin"
+        displayName="Administration Service"
+        onHide={vi.fn()}
+      />,
+    );
+    await screen.findByText("MAX_CONNECTIONS");
+
+    await user.click(screen.getByRole("button", { name: /Add parameter/i }));
+    await user.type(
+      screen.getByPlaceholderText(/KEY_NAME/i),
+      "MAX_CONNECTIONS",
+    );
+    await user.type(screen.getByPlaceholderText(/Value/i), "1");
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+
+    expect(
+      await screen.findByText(
+        "The parameter MAX_CONNECTIONS already exists: edit it in the list.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      MicroServiceRepository.updateMicroServiceConfiguration,
+    ).not.toHaveBeenCalled();
+  });
+
   it("displays empty state placeholder when no configurations exist", async () => {
     vi.mocked(
       MicroServiceRepository.getMicroServiceConfigurations,
