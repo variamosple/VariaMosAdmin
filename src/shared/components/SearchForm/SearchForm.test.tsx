@@ -76,4 +76,77 @@ describe("SearchForm Component", () => {
     expect(mockOnSearchReset).toHaveBeenCalledTimes(1);
     expect((input as HTMLInputElement).value).toBe("");
   });
+
+  // FRS-20: the pause follows the keys. The timer was armed at the first
+  // key only, and sent "adm", then the rest, in four requests
+  it("searches once for a word typed with short pauses", async () => {
+    render(
+      <SearchForm
+        onSubmit={mockOnSubmit}
+        onSearchReset={mockOnSearchReset}
+        isLoading={false}
+      />,
+    );
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      delay: 400,
+    });
+
+    await user.type(screen.getByPlaceholderText("Search"), "administrator");
+    expect(mockOnSubmit).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(mockOnSubmit).toHaveBeenCalledTimes(1);
+    expect(mockOnSubmit).toHaveBeenCalledWith("administrator");
+  });
+
+  it("does not search again after the reset of the field", async () => {
+    render(
+      <SearchForm
+        onSubmit={mockOnSubmit}
+        onSearchReset={mockOnSearchReset}
+        isLoading={false}
+      />,
+    );
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      delay: null,
+    });
+    await user.type(screen.getByPlaceholderText("Search"), "abc");
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+
+    await user.click(screen.getByTitle("Clear results"));
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(mockOnSubmit).toHaveBeenCalledTimes(1);
+    expect(mockOnSearchReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("searches at once on Enter, and not again after the pause", async () => {
+    render(
+      <SearchForm
+        onSubmit={mockOnSubmit}
+        onSearchReset={mockOnSearchReset}
+        isLoading={false}
+      />,
+    );
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      delay: null,
+    });
+
+    await user.type(screen.getByPlaceholderText("Search"), "abc{Enter}");
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(mockOnSubmit).toHaveBeenCalledTimes(1);
+    expect(mockOnSubmit).toHaveBeenCalledWith("abc");
+  });
 });

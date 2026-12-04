@@ -57,30 +57,25 @@ test.describe("Role & Permission Management - Real E2E Flows", () => {
 
     await expect(page.locator("h1")).toHaveText(`${customRoleName} Role`);
 
-    // Assign "users::query"
-    await page.locator("button.form-select").click();
+    // Assign "users::query"; the field is a combobox (FRS-18)
+    const permission = page.getByRole("combobox", {
+      name: "Select a permission",
+    });
+    await permission.click();
+    await permission.pressSequentially("users::query", { delay: 30 });
     await page
-      .locator("button.form-select input")
-      .pressSequentially("users::query", { delay: 30 });
-    await page
-      .locator(".dropdown-menu button.dropdown-item", {
-        hasText: "users::query",
-      })
+      .getByRole("option", { name: "users::query", exact: true })
       .click();
     await page.getByRole("button", { name: "Add permission" }).click();
     await expect(page.locator("td", { hasText: "users::query" })).toBeVisible();
 
     // Assign "users::update"
-    await page.locator("button.form-select").click();
-    await page.locator("button.form-select input").press("Control+A");
-    await page.locator("button.form-select input").press("Backspace");
+    await permission.click();
+    await permission.press("Control+A");
+    await permission.press("Backspace");
+    await permission.pressSequentially("users::update", { delay: 30 });
     await page
-      .locator("button.form-select input")
-      .pressSequentially("users::update", { delay: 30 });
-    await page
-      .locator(".dropdown-menu button.dropdown-item", {
-        hasText: "users::update",
-      })
+      .getByRole("option", { name: "users::update", exact: true })
       .click();
     await page.getByRole("button", { name: "Add permission" }).click();
     await expect(

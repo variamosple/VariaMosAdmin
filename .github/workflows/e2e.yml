@@ -14,6 +14,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The token reads the repositories and writes nothing (FRS-21, TRV-74): gh
+# reads a branch of variamos_ms_admin, and the cache of the images goes
+# through the runtime token of Actions
+permissions:
+  contents: read
+
 # The real e2e in five parts, one runner each (EV-118): each part has its own
 # database and its own services, so the parts share nothing. In a part, the
 # tests still run one at a time: they share that database and its settings.
@@ -60,13 +66,19 @@ jobs:
       - name: Checkout VariaMosAdmin (frontend)
         uses: actions/checkout@v7
 
+      # A pull request from a fork tests main: the name of its branch says
+      # nothing about the branches of variamos_ms_admin (FRS-28)
       - name: Resolve backend ref (same branch name if it exists, else main)
         id: backend-ref
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          if gh api "repos/variamosple/variamos_ms_admin/branches/${BRANCH//\//%2F}" >/dev/null 2>&1; then
+          if [ "$FROM_FORK" = "true" ]; then
+            echo "Pull request from a fork; using main."
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/variamosple/variamos_ms_admin/branches/${BRANCH//\//%2F}" >/dev/null 2>&1; then
             echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
           else
             echo "No backend branch named ${BRANCH}; using main."
@@ -120,11 +132,6 @@ jobs:
         run: |
           sudo chmod 666 /var/run/docker.sock
           ls -la /var/run/docker.sock
-
-      - name: Patch Backend for verbose Docker logging
-        run: |
-          sed -i 's/logger.warn(`Failed to dynamically discover/logger.err(`[CRITICAL] Failed to dynamically discover service definitions: ${err.message}\\n${err.stack}`/g' variamos_ms_admin/src/DataProviders/MicroService/MicroServiceRepository.ts
-          sed -i 's/logger.warn(`Docker listContainers warning/logger.err(`Docker listContainers CRITICAL/g' variamos_ms_admin/src/DataProviders/MicroService/MicroServiceRepository.ts
 
       - name: Generate E2E Test Credentials & Keys
         run: |

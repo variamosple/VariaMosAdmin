@@ -723,7 +723,7 @@ const PleTutorials: FC = () => (
     <ul className="list-unstyled">
       <li>
         <a
-          href="https://docs.google.com/document/d/1-f0u5pwDDAiOt3u-suUEOJJlQKvtr8y9/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1-f0u5pwDDAiOt3u-suUEOJJlQKvtr8y9/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -733,7 +733,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1BW-hJU4eUmR3LkAkMEv8L03Yerirj61q/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1BW-hJU4eUmR3LkAkMEv8L03Yerirj61q/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -742,7 +742,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1miE-MQQk3KhlyFxiqae6pauHxU0IXCI3/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1miE-MQQk3KhlyFxiqae6pauHxU0IXCI3/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -751,7 +751,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1qxECHjz-LcQbY1wLw8uMwpnlMlYANDoo/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1qxECHjz-LcQbY1wLw8uMwpnlMlYANDoo/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -760,7 +760,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1tGlfkZhdd-wycMRGhsfM8kwc-oDA904U/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1tGlfkZhdd-wycMRGhsfM8kwc-oDA904U/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -769,7 +769,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1vJayYEpG7ErRvZDYb7x9S1gdEL4FTWkV/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1vJayYEpG7ErRvZDYb7x9S1gdEL4FTWkV/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -778,7 +778,7 @@ const PleTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1c8DECxhEODJrS8EhmrFxhRZWylQqMelr/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1c8DECxhEODJrS8EhmrFxhRZWylQqMelr/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -798,7 +798,7 @@ const MdeTutorials: FC = () => (
     <ul className="list-unstyled">
       <li>
         <a
-          href="https://docs.google.com/document/d/1x6HH3DtzIz7IyVK-zxtpmVEL5-1dAdOz/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1x6HH3DtzIz7IyVK-zxtpmVEL5-1dAdOz/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >
@@ -807,7 +807,7 @@ const MdeTutorials: FC = () => (
       </li>
       <li>
         <a
-          href="https://docs.google.com/document/d/1Hskz18A6XIRm8tLe2obsGxe_9YW7y1Si/edit?usp=drive_link&ouid=106498246296993132947&rtpof=true&sd=true"
+          href="https://docs.google.com/document/d/1Hskz18A6XIRm8tLe2obsGxe_9YW7y1Si/edit?rtpof=true&sd=true"
           target="_blank"
           rel="noreferrer"
         >

@@ -161,22 +161,20 @@ export const BugSearchForm: FC<BugSearchFormProps> = ({
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
     watch,
     setValue,
   } = useForm<BugFilter>({ defaultValues: formValuesOf(defaultFilter) });
 
-  const _values = watch();
+  const values = watch();
 
+  // The fields are not reset after a search: a key typed meanwhile is kept
   const submit: SubmitHandler<BugFilter> = useCallback(
-    (data) => {
-      onSubmit(data);
-      reset(data);
-    },
-    [onSubmit, reset],
+    (data) => onSubmit(data),
+    [onSubmit],
   );
   const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
-  useSearchAsTyped(isDirty, search);
+  const { searchNow, markSearched } = useSearchAsTyped(values, search);
 
   const form: FilterForm = {
     register,
@@ -184,7 +182,7 @@ export const BugSearchForm: FC<BugSearchFormProps> = ({
     clearField: (fieldName) => {
       setValue(fieldName, "");
       // Submit the form immediately to refresh results
-      void search();
+      void searchNow();
     },
     isLoading,
   };
@@ -194,9 +192,10 @@ export const BugSearchForm: FC<BugSearchFormProps> = ({
   return (
     <Form
       data-testid="bug-search-form"
-      onSubmit={search}
+      onSubmit={searchNow}
       onReset={() => {
         reset(EMPTY_FILTER);
+        markSearched(EMPTY_FILTER);
         onSearchReset();
       }}
     >

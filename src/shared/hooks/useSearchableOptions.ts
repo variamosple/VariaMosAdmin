@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SelectOptionProps } from "@/shared/components/InfiniteSelect/index.types";
 
 const SEARCH_DELAY_MS = 500;
+const OPTIONS_FAILURE = "The options could not be loaded.";
 
 interface OptionsRequest {
   search: string;
@@ -16,6 +17,8 @@ interface ShownOptions<Value> extends OptionsRequest {
   options: SelectOptionProps<Value>[];
   /** Matching items on the server; no more pages once all are shown */
   total: number;
+  /** Why the last page failed: told, not shown as an empty list (FRS-19) */
+  error?: string;
 }
 
 const sameRequest = (a: OptionsRequest, b: OptionsRequest) =>
@@ -63,22 +66,25 @@ export const useSearchableOptions = <Item, Value>({
 
   useEffect(() => {
     let current = true;
-    const show = (items: Item[], total?: number) =>
+    const show = (items: Item[], total?: number, error?: string) =>
       setShown((previous) => {
         const added = items.map(toOption);
         const options =
           request.page === 1 ? added : [...previous.options, ...added];
-        return { ...request, options, total: total ?? options.length };
+        // A failed page ends the list: nothing more is asked
+        const end = error === undefined ? total : options.length;
+        return { ...request, options, total: end ?? options.length, error };
       });
     query(request.search, request.page)
       .then((response) => {
         if (!current) return;
         // A failed page ends the list rather than asking again and again
-        if (response.errorCode) show([]);
-        else show(response.data ?? [], response.totalCount);
+        if (response.errorCode) {
+          show([], undefined, response.message || OPTIONS_FAILURE);
+        } else show(response.data ?? [], response.totalCount);
       })
       .catch(() => {
-        if (current) show([]);
+        if (current) show([], undefined, OPTIONS_FAILURE);
       });
     return () => {
       current = false;
@@ -123,6 +129,7 @@ export const useSearchableOptions = <Item, Value>({
 
   return {
     options: shown.options,
+    optionsError: shown.error,
     isFetching,
     lastOptionRef,
     searchInput,

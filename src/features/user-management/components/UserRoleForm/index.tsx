@@ -43,6 +43,7 @@ export const UserRoleForm: FC<UserRoleFormProps> = ({
   useUnsavedInput(selectedOption.value !== NO_OPTION.value);
   const {
     options: roleOptions,
+    optionsError,
     isFetching,
     lastOptionRef,
     searchInput,
@@ -86,6 +87,7 @@ export const UserRoleForm: FC<UserRoleFormProps> = ({
                 onOptionChosen(option);
               }}
               isFetchingOptions={isFetching}
+              optionsError={optionsError}
               lastOptionRef={lastOptionRef}
               isSearchable={true}
               searchInput={searchInput}

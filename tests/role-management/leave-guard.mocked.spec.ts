@@ -36,7 +36,7 @@ const mockRolePage = async (page: Page) => {
 /** Chooses a permission to add, without adding it yet. */
 const choosePermission = async (page: Page) => {
   await page.getByPlaceholder("Select a permission").click();
-  await page.getByRole("button", { name: "bugs::query" }).click();
+  await page.getByRole("option", { name: "bugs::query" }).click();
   await expect(page.getByPlaceholder("Select a permission")).toHaveAttribute(
     "title",
     "bugs::query",

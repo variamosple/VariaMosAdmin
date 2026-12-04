@@ -10,6 +10,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The token reads the repository and writes nothing (FRS-21, TRV-74): the
+# cache and the artifacts go through the runtime token of Actions, and
+# SonarCloud through its own secret
+permissions:
+  contents: read
+
 # The jobs run side by side, each on its own runner, so that a run takes
 # about two minutes (EV-118). The dependencies come from a cache of
 # node_modules, keyed on the lockfile: npm ci only runs when it changed.

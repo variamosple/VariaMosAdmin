@@ -142,4 +142,36 @@ describe("ToastContext & useToast", () => {
       expect(screen.getByText("Failed")).toBeInTheDocument();
     });
   });
+
+  // FRS-19: errors stay until closed; past five, the oldest goes
+  it("shows five toasts at most, dropping the oldest", () => {
+    render(
+      <ToastProvider>
+        <Pusher />
+      </ToastProvider>,
+    );
+
+    for (let count = 0; count < 7; count += 1) {
+      act(() => screen.getByText("Error").click());
+    }
+
+    expect(screen.getAllByText("Failed")).toHaveLength(5);
+  });
+
+  // FRS-19: crypto.randomUUID is missing outside a secure context
+  it("shows a toast where crypto.randomUUID is missing", () => {
+    vi.stubGlobal("crypto", {});
+    const { result } = renderHook(() => useToast(), {
+      wrapper: ToastProvider,
+    });
+
+    let first = "";
+    let second = "";
+    act(() => {
+      first = result.current.pushToast({ title: "A", message: "a" });
+      second = result.current.pushToast({ title: "B", message: "b" });
+    });
+
+    expect(first).not.toBe(second);
+  });
 });
