@@ -113,10 +113,22 @@ test.describe("Session end and guest secret (variamos-components 0.15.0)", () =>
       return route.fulfill(json({ data: null }));
     });
     let signIns = 0;
+    // Each sign in starts from a new page whose session was checked: a
+    // change of the hash alone would keep the page of the guest before,
+    // whose check, answered after the click, would end the new session.
+    // The sign in leaves for My account, inside the main layout, whose
+    // header replaces the one of the sign-in page: the test waits for that
+    // page before it opens a menu or reads the storage
     const signInAsGuest = async () => {
+      await page.goto("about:blank");
+      const checked = page.waitForResponse("**/auth/session-info");
       await page.goto("http://localhost:3000/#/login");
+      await checked;
       await page.getByRole("button", { name: "Continue as a Guest" }).click();
       await expect.poll(() => bodies.length).toBe(signIns + 1);
+      await expect(
+        page.getByRole("heading", { name: "My account", level: 1 }),
+      ).toBeVisible();
       signIns += 1;
     };
 
