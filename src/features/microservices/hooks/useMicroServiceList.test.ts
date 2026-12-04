@@ -5,6 +5,8 @@ import {
 } from "@variamosple/variamos-components";
 import { MemoryRouter } from "react-router-dom";
 import * as MicroServiceRepository from "../api/MicroServiceRepository";
+import type { ActionReceipt } from "../domain/actionFollowUp";
+import type { MicroService } from "../domain/Entity/MicroService";
 import { useMicroServiceList } from "./useMicroServiceList";
 
 const mockLoadData = vi.fn();
@@ -46,13 +48,13 @@ describe("useMicroServiceList Hook", () => {
 
     startMicroserviceSpy = vi
       .spyOn(MicroServiceRepository, "startMicroservice")
-      .mockResolvedValue(new ResponseModel<void>("success"));
+      .mockResolvedValue(new ResponseModel<ActionReceipt>("success"));
     restartMicroserviceSpy = vi
       .spyOn(MicroServiceRepository, "restartMicroservice")
-      .mockResolvedValue(new ResponseModel<void>("success"));
+      .mockResolvedValue(new ResponseModel<ActionReceipt>("success"));
     stopMicroserviceSpy = vi
       .spyOn(MicroServiceRepository, "stopMicroservice")
-      .mockResolvedValue(new ResponseModel<void>("success"));
+      .mockResolvedValue(new ResponseModel<ActionReceipt>("success"));
 
     mockLoadData.mockResolvedValue({ data: [] });
 
@@ -317,9 +319,83 @@ describe("useMicroServiceList Hook", () => {
       );
     });
 
+    // FEA-12: the check is compared with the time the server acted at
+    it("follows a restart by the clock of the server", async () => {
+      // The browser is one minute ahead of the server
+      vi.useFakeTimers({ now: Date.parse("2026-10-28T20:01:00Z") });
+      const answered = new ResponseModel<ActionReceipt>("success");
+      answered.data = { actedAt: Date.parse("2026-10-28T20:00:00Z") };
+      restartMicroserviceSpy.mockResolvedValue(answered);
+      usePaginatedQueryMock.mockReturnValue(
+        listed("UP", "2026-10-28T19:59:40Z"),
+      );
+      const { result, rerender } = renderHook(() => useMicroServiceList(), {
+        wrapper: MemoryRouter,
+      });
+      await act(async () => {
+        await result.current.performMicroSerViceRestart(restarted);
+      });
+
+      usePaginatedQueryMock.mockReturnValue(
+        listed("UP", "2026-10-28T20:00:10Z"),
+      );
+      rerender();
+
+      expect(result.current.followUps["service-1"]).toBeUndefined();
+      expect(pushToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Service 1 is running" }),
+      );
+    });
+
+    it("reads by its name a followed service the page does not hold", async () => {
+      vi.useFakeTimers({ now: Date.parse("2026-10-28T20:00:00Z") });
+      const byName = new ResponseModel<MicroService[]>("success");
+      byName.data = [
+        {
+          ...restarted,
+          serviceName: "service-2",
+          displayName: "Service 2",
+          health: {
+            status: "UP",
+            serviceName: "service-2",
+            checkedAt: "2026-10-28T20:00:04Z",
+          },
+        } as MicroService,
+      ];
+      const queried = vi
+        .spyOn(MicroServiceRepository, "queryMicroServices")
+        .mockResolvedValue(byName);
+      usePaginatedQueryMock.mockReturnValue(
+        listed("UP", "2026-10-28T19:59:40Z"),
+      );
+      const { result } = renderHook(() => useMicroServiceList(), {
+        wrapper: MemoryRouter,
+      });
+      await act(async () => {
+        await result.current.performMicroSerViceRestart({
+          ...restarted,
+          serviceName: "service-2",
+          displayName: "Service 2",
+        });
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+
+      expect(queried).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "service-2" }),
+      );
+      expect(result.current.followUps["service-2"]).toBeUndefined();
+      expect(pushToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Service 2 is running" }),
+      );
+      queried.mockRestore();
+    });
+
     it("says why an action was refused, and follows nothing", async () => {
       vi.spyOn(MicroServiceRepository, "stopMicroservice").mockResolvedValue(
-        new ResponseModel<void>("error").withError(
+        new ResponseModel<ActionReceipt>("error").withError(
           400,
           "MicroService is not in running state.",
         ),
