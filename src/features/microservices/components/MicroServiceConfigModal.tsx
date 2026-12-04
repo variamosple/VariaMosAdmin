@@ -2,7 +2,7 @@ import {
   isUnsavedInput,
   useDiscardConfirmation,
 } from "@variamosple/variamos-components";
-import { type FC, useEffect, useId, useState } from "react";
+import { type FC, useId, useState } from "react";
 import {
   Alert,
   Badge,
@@ -18,15 +18,12 @@ import { Check, PencilSquare, PlusLg } from "react-bootstrap-icons";
 import { DateTime } from "@/shared/components/DateTime";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
+import { updateMicroServiceConfiguration } from "../api/MicroServiceRepository";
+import type { MicroServiceConfigItem } from "../domain/Entity/MicroService";
 import {
-  getMicroServiceAuditLogs,
-  getMicroServiceConfigurations,
-  updateMicroServiceConfiguration,
-} from "../api/MicroServiceRepository";
-import type {
-  MicroServiceAuditEntry,
-  MicroServiceConfigItem,
-} from "../domain/Entity/MicroService";
+  type ServiceSettings,
+  useServiceSettings,
+} from "../hooks/useServiceSettings";
 
 // The API never sends a secret value: only this mask is shown
 const SECRET_MASK = "********";
@@ -46,49 +43,6 @@ export interface MicroServiceConfigModalProps {
   // (FEA-09)
   readOnly?: boolean;
 }
-
-// The parameters and the audit trail of the service, read when shown
-const useServiceSettings = (show: boolean, serviceName: string) => {
-  const [configs, setConfigs] = useState<MicroServiceConfigItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<MicroServiceAuditEntry[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  // Shared by the edit and the addition of a parameter
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!show || !serviceName) return;
-
-    setLoading(true);
-    void Promise.all([
-      getMicroServiceConfigurations(serviceName),
-      getMicroServiceAuditLogs(serviceName),
-    ])
-      .then(([configRes, auditRes]) => {
-        if (configRes.data) setConfigs(configRes.data);
-        if (auditRes.data) setAuditLogs(auditRes.data);
-      })
-      .finally(() => setLoading(false));
-  }, [show, serviceName]);
-
-  // Read again after each change, which it records
-  const refreshAudit = async () => {
-    const auditRes = await getMicroServiceAuditLogs(serviceName);
-    if (auditRes.data) setAuditLogs(auditRes.data);
-  };
-
-  return {
-    serviceName,
-    configs,
-    setConfigs,
-    auditLogs,
-    loading,
-    saveError,
-    setSaveError,
-    refreshAudit,
-  };
-};
-
-type ServiceSettings = ReturnType<typeof useServiceSettings>;
 
 // On a failure the edit stays open with what was typed, and says why (UX-07)
 const useParameterEdit = (settings: ServiceSettings) => {
@@ -147,20 +101,27 @@ type ParameterEdit = ReturnType<typeof useParameterEdit>;
 
 // The form keeps what was typed while hidden, until a parameter is added
 const useNewParameter = (settings: ServiceSettings) => {
-  const { serviceName, setConfigs, setSaveError, refreshAudit } = settings;
+  const { serviceName, configs, setConfigs, setSaveError, refreshAudit } =
+    settings;
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
   const [newKey, setNewKey] = useState<string>("");
   const [newValue, setNewValue] = useState<string>("");
   const [isAdding, setIsAdding] = useState<boolean>(false);
 
   const add = async () => {
-    if (!newKey.trim()) return;
+    const key = newKey.trim();
+    if (!key) return;
+    // The same route writes over an existing key: that is an edit (FEA-19)
+    if (configs.some((config) => config.key === key)) {
+      setSaveError(`The parameter ${key} already exists: edit it in the list.`);
+      return;
+    }
     setIsAdding(true);
     setSaveError(null);
     try {
       const res = await updateMicroServiceConfiguration(
         serviceName,
-        newKey.trim(),
+        key,
         newValue.trim(),
       );
       if (res.data) {
@@ -174,13 +135,11 @@ const useNewParameter = (settings: ServiceSettings) => {
         setShowAddForm(false);
         await refreshAudit();
       } else {
-        setSaveError(
-          res.message ?? `The parameter ${newKey.trim()} could not be added.`,
-        );
+        setSaveError(res.message ?? `The parameter ${key} could not be added.`);
       }
     } catch (error) {
       console.error("Error creating microservice configuration:", error);
-      setSaveError(`The parameter ${newKey.trim()} could not be added.`);
+      setSaveError(`The parameter ${key} could not be added.`);
     } finally {
       setIsAdding(false);
     }
@@ -337,7 +296,7 @@ interface ConfigsTabProps {
 
 const ConfigsTab: FC<ConfigsTabProps> = (props) => {
   const { settings, edit, adding, readOnly } = props;
-  const { configs, loading, saveError } = settings;
+  const { configs, loading, loaded, loadError, saveError } = settings;
   const { showAddForm, setShowAddForm } = adding;
   return (
     <>
@@ -359,6 +318,7 @@ const ConfigsTab: FC<ConfigsTabProps> = (props) => {
             size="sm"
             variant={showAddForm ? "outline-secondary" : "outline-primary"}
             onClick={() => setShowAddForm(!showAddForm)}
+            disabled={!loaded}
           >
             <PlusLg size={14} className="me-1" />
             {showAddForm ? "Cancel" : "Add parameter"}
@@ -367,7 +327,18 @@ const ConfigsTab: FC<ConfigsTabProps> = (props) => {
       </div>
       {showAddForm && !readOnly ? <AddParameterForm adding={adding} /> : null}
       {loading ? <LoadingSpinner /> : null}{" "}
-      {!loading && configs.length === 0 && (
+      {!loading && loadError ? (
+        <Alert
+          variant="danger"
+          className="d-flex align-items-center justify-content-between gap-2"
+        >
+          {loadError}
+          <Button size="sm" variant="outline-danger" onClick={settings.reload}>
+            Retry
+          </Button>
+        </Alert>
+      ) : null}
+      {!loading && loaded && configs.length === 0 && (
         <div className="text-muted text-center my-4">
           No custom configuration parameters found for this service.
           {readOnly ? null : (

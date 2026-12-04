@@ -25,6 +25,7 @@ import { BackgroundTasksBlock } from "../../components/BackgroundTasksBlock";
 import { BackupStatusLine } from "../../components/BackupStatusLine";
 import { MicroServiceConfigModal } from "../../components/MicroServiceConfigModal";
 import { MicroServiceList } from "../../components/MicroServiceList";
+import type { ActionReceipt } from "../../domain/actionFollowUp";
 import type { MicroService } from "../../domain/Entity/MicroService";
 import { maintenanceAnnouncementOf } from "../../domain/maintenanceAnnouncement";
 import { useMicroServiceList } from "../../hooks/useMicroServiceList";
@@ -105,7 +106,9 @@ interface ActionConfirmationProps {
   variant?: string;
   // A reminder that users can be warned first (EV-86, MA-NO-05)
   hint?: string;
-  perform: (microService: MicroService) => Promise<ResponseModel<void>>;
+  perform: (
+    microService: MicroService,
+  ) => Promise<ResponseModel<ActionReceipt>>;
   setShow: (show: boolean) => void;
   setMicroService: (microService: MicroService | undefined) => void;
 }

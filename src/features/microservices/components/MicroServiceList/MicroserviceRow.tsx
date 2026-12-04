@@ -1,16 +1,4 @@
-import { useLineBuffer } from "@/shared/hooks/useLineBuffer";
-import { useSocket } from "@/shared/hooks/useSocket";
-import { watchMicroserviceLogs } from "../../api/MicroServiceRepository";
-import type { FollowUp, FollowUpStep } from "../../domain/actionFollowUp";
-import type {
-  HealthStatus,
-  MicroService,
-} from "../../domain/Entity/MicroService";
-import { formatBytes, serviceResourcesOf } from "../../domain/serviceResources";
-import { UptimeBar } from "../UptimeBar";
-import "@patternfly/react-core/dist/styles/base-no-reset.css";
-import { LogViewer } from "@patternfly/react-log-viewer";
-import { type FC, useEffect, useState } from "react";
+import { type FC, useState } from "react";
 import { Badge, ButtonGroup, Spinner } from "react-bootstrap";
 import {
   ArrowClockwise,
@@ -22,6 +10,15 @@ import {
   StopFill,
 } from "react-bootstrap-icons";
 import { IconButton } from "@/shared/components/IconButton";
+import type { FollowUp, FollowUpStep } from "../../domain/actionFollowUp";
+import type {
+  HealthStatus,
+  MicroService,
+} from "../../domain/Entity/MicroService";
+import { formatBytes, serviceResourcesOf } from "../../domain/serviceResources";
+import { useServiceLogs } from "../../hooks/useServiceLogs";
+import { UptimeBar } from "../UptimeBar";
+import { ServiceLogs } from "./ServiceLogs";
 
 export interface MicroServiceRowProps {
   microService: MicroService;
@@ -81,75 +78,11 @@ const containerCountOf = (microService: MicroService, isRunning: boolean) =>
   microService.replicasCount ??
   (microService.containers?.length || (isRunning ? 1 : 0));
 
-// The logs of the service, followed while they are shown
-const useServiceLogs = (microService: MicroService, show: boolean) => {
-  const { buffer: logs, addToBuffer: addToLogsBuffer } = useLineBuffer(40960);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
-
-  const { connect, socket } = useSocket(watchMicroserviceLogs, false);
-
-  useEffect(() => {
-    if (!show) {
-      setIsLoaded(false);
-      setIsLoading(false);
-    }
-
-    if (!show || isLoaded || isLoading) {
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      const socketInstance = connect();
-
-      if (!socketInstance) {
-        return;
-      }
-
-      socketInstance.onopen = () => {
-        const targetId =
-          microService.id ||
-          microService.containers?.[0]?.id ||
-          microService.serviceName;
-        socketInstance.send(JSON.stringify({ microserviceId: targetId }));
-      };
-
-      socketInstance.onmessage = (event) => {
-        setIsLoading(false);
-        addToLogsBuffer(event.data);
-      };
-
-      socketInstance.onclose = (_event) => {
-        // WebSocket connection closed
-      };
-
-      socketInstance.onerror = (error) => {
-        console.error("WebSocket error:", error);
-      };
-    } finally {
-      setIsLoading(false);
-      setIsLoaded(true);
-    }
-  }, [
-    microService.id,
-    microService.containers,
-    microService.serviceName,
-    show,
-    isLoaded,
-    isLoading,
-    addToLogsBuffer,
-    connect,
-  ]);
-
-  useEffect(() => {
-    if (socket && !show) {
-      socket.close();
-    }
-  }, [show, socket]);
-
-  return { logs, isLoading };
-};
+// The id the logs socket asks for: the service, else its first container
+const logsTargetOf = (microService: MicroService): string =>
+  microService.id ||
+  microService.containers?.[0]?.id ||
+  microService.serviceName;
 
 type ServiceActionsProps = Omit<MicroServiceRowProps, "followUp"> & {
   isRunning: boolean;
@@ -290,33 +223,13 @@ const ResourceCells: FC<{ microService: MicroService }> = ({
   );
 };
 
-// The logs under the row: a spinner until the first line comes
-const LogsRow: FC<{ isLoading: boolean; logs: string }> = ({
-  isLoading,
-  logs,
-}) =>
-  isLoading ? (
-    <tr>
-      <td colSpan={9}>
-        <div className="w-100 text-center my-3">
-          <Spinner animation="border" variant="primary" />
-        </div>
-      </td>
-    </tr>
-  ) : (
-    <tr>
-      <td colSpan={9} className="p-0">
-        <div className="p-2 bg-dark">
-          <MicroServiceLogs isLoading={isLoading} logs={logs} />
-        </div>
-      </td>
-    </tr>
-  );
-
 export const MicroServiceRowComponent: FC<MicroServiceRowProps> = (props) => {
   const { microService, followUp } = props;
   const [show, setShow] = useState(false);
-  const { logs, isLoading } = useServiceLogs(microService, show);
+  const { logs, phase, notice, resume } = useServiceLogs(
+    logsTargetOf(microService),
+    show,
+  );
 
   const status = statusOf(microService);
   const isUp = status === "UP";
@@ -384,30 +297,14 @@ export const MicroServiceRowComponent: FC<MicroServiceRowProps> = (props) => {
         </td>
       </tr>
 
-      {show ? <LogsRow isLoading={isLoading} logs={logs} /> : null}
+      {show ? (
+        <ServiceLogs
+          logs={logs}
+          phase={phase}
+          notice={notice}
+          onResume={resume}
+        />
+      ) : null}
     </>
-  );
-};
-
-interface MicroServiceLogsProps {
-  isLoading: boolean;
-  logs: string;
-}
-
-const MicroServiceLogs: FC<MicroServiceLogsProps> = ({ isLoading, logs }) => {
-  if (isLoading) {
-    return (
-      <div className="w-100 text-center my-3">
-        <Spinner animation="border" variant="primary" />
-      </div>
-    );
-  }
-
-  if (!logs?.length) {
-    return <div>No logs found</div>;
-  }
-
-  return (
-    <LogViewer hasLineNumbers={true} height={300} data={logs} theme="dark" />
   );
 };

@@ -41,26 +41,57 @@ describe("useLineBuffer hook", () => {
     expect(result.current.buffer).toBe("line 2\nline 3\n");
   });
 
-  it("empties the buffer when its last line alone exceeds maxSize", () => {
+  // FRS-24: a line longer than the buffer emptied the view
+  it("keeps the end of a last line that alone exceeds maxSize", () => {
     const { result } = renderHook(() => useLineBuffer(5));
 
     act(() => {
       result.current.addToBuffer("a\nlong line");
     });
 
-    expect(result.current.buffer).toBe("");
+    expect(result.current.buffer).toBe(" line");
+  });
+
+  it("keeps the end of the lines when a chunk without line break comes", () => {
+    const { result } = renderHook(() => useLineBuffer(10));
+
+    act(() => {
+      result.current.addToBuffer("l1\nl2\n");
+    });
+    act(() => {
+      result.current.addToBuffer("x".repeat(12));
+    });
+
+    expect(result.current.buffer).toBe("x".repeat(10));
+  });
+
+  it("starts again from an empty buffer once cleared (FEA-14)", () => {
+    const { result } = renderHook(() => useLineBuffer(100));
+    act(() => {
+      result.current.addToBuffer("line 1\n");
+    });
+
+    act(() => {
+      result.current.clearBuffer();
+    });
+    act(() => {
+      result.current.addToBuffer("line 1\n");
+    });
+
+    expect(result.current.buffer).toBe("line 1\n");
   });
 
   it("keeps the lines that dropping the oldest one by one keeps", () => {
-    // Former implementation: one split and join per dropped line
+    // Former implementation: one split and join per dropped line, then the
+    // end of a last line that is still too long (FRS-24)
     const dropOneByOne = (buffer: string, maxSize: number) => {
       let updated = buffer;
       const lines = updated.split("\n");
-      while (updated.length > maxSize && lines.length > 0) {
+      while (updated.length > maxSize && lines.length > 1) {
         lines.shift();
         updated = lines.join("\n");
       }
-      return updated;
+      return updated.length > maxSize ? updated.slice(-maxSize) : updated;
     };
     let seed = 7;
     const next = (max: number) => {

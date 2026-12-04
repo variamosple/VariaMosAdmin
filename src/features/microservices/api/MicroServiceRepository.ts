@@ -3,11 +3,13 @@ import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
+import type { ActionReceipt } from "../domain/actionFollowUp";
 import type { BackgroundTask } from "../domain/backgroundTasks";
 import type { BackupReport } from "../domain/backupStatus";
 import type { MicroService } from "../domain/Entity/MicroService";
 import type { MicroServiceFilter } from "../domain/Entity/MicroServiceFilter";
 import {
+  actionReceiptSchema,
   backgroundTasksSchema,
   backupReportSchema,
   configItemSchema,
@@ -49,31 +51,37 @@ export const queryMicroServices = (
 
 export const startMicroservice = (
   microserviceId: string,
-): Promise<ResponseModel<void>> => {
+): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to start the microservice, please try again later.";
   return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/start`)
-    .then((response) => parseResponse(noData, response.data, failure))
+    .then((response) =>
+      parseResponse(actionReceiptSchema, response.data, failure),
+    )
     .catch((error) => toErrorResponse(error, failure));
 };
 
 export const restartMicroservice = (
   microserviceId: string,
-): Promise<ResponseModel<void>> => {
+): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to restart the microservice, please try again later.";
   return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/restart`)
-    .then((response) => parseResponse(noData, response.data, failure))
+    .then((response) =>
+      parseResponse(actionReceiptSchema, response.data, failure),
+    )
     .catch((error) => toErrorResponse(error, failure));
 };
 
 export const stopMicroservice = (
   microserviceId: string,
-): Promise<ResponseModel<void>> => {
+): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to stop the microservice, please try again later.";
   return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/stop`)
-    .then((response) => parseResponse(noData, response.data, failure))
+    .then((response) =>
+      parseResponse(actionReceiptSchema, response.data, failure),
+    )
     .catch((error) => toErrorResponse(error, failure));
 };
 

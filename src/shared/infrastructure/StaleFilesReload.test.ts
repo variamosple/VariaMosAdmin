@@ -70,6 +70,19 @@ describe("reloadOnStaleFiles", () => {
     },
   );
 
+  // FRS-07: "Stay on page" after beforeunload left the reload off for good
+  it.each(["pointerdown", "keydown"])(
+    "reloads again once the user who stayed acts (%s)",
+    (action) => {
+      target.dispatchEvent(new Event("beforeunload"));
+      target.dispatchEvent(new Event(action));
+
+      fail();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("reloads again when the page comes back from the back-forward cache", () => {
     target.dispatchEvent(new Event("pagehide"));
     target.dispatchEvent(
