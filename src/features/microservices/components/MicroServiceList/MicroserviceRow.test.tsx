@@ -53,90 +53,215 @@ vi.mock("@patternfly/react-log-viewer", async () => {
   };
 });
 
-interface MockWebSocketType {
+interface MockWebSocket {
   send: import("vitest").Mock;
   close: import("vitest").Mock;
   onopen: (() => void) | null;
   onmessage: ((ev: { data: string }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((ev: { reason: string }) => void) | null;
   onerror: (() => void) | null;
 }
 
-// Mock watchMicroserviceLogs API to return a mock WebSocket object
-const mockWebSocket: MockWebSocketType = {
-  send: vi.fn(),
-  close: vi.fn(),
-  onopen: null,
-  onmessage: null,
-  onclose: null,
-  onerror: null,
-};
-
-describe("MicroServiceRowComponent WebSocket Logging", () => {
-  const mockOnStart = vi.fn();
-  const mockOnRestart = vi.fn();
-  const mockOnStop = vi.fn();
-
+describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
+  let sockets: MockWebSocket[];
   let watchLogsSpy: import("vitest").MockInstance;
 
+  const lastSocket = (): MockWebSocket => {
+    const socket = sockets.at(-1);
+    if (!socket) throw new Error("No socket opened");
+    return socket;
+  };
+
+  const renderRow = () =>
+    render(
+      <table>
+        <tbody>
+          <MicroServiceRowComponent
+            microService={mockMicroservice}
+            onMicroServiceStart={vi.fn()}
+            onMicroServiceRestart={vi.fn()}
+            onMicroServiceStop={vi.fn()}
+          />
+        </tbody>
+      </table>,
+    );
+
+  const toggleLogs = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByTitle("Show/Hide logs"));
+
+  const receive = (message: object | string) =>
+    act(() => {
+      lastSocket().onmessage?.({
+        data: typeof message === "string" ? message : JSON.stringify(message),
+      });
+    });
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockWebSocket.onopen = null;
-    mockWebSocket.onmessage = null;
-    mockWebSocket.onclose = null;
+    sockets = [];
     watchLogsSpy = vi
       .spyOn(MicroServiceRepository, "watchMicroserviceLogs")
-      .mockReturnValue(mockWebSocket as object as WebSocket);
+      .mockImplementation(() => {
+        const socket: MockWebSocket = {
+          send: vi.fn(),
+          close: vi.fn(),
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+        };
+        sockets.push(socket);
+        return socket as object as WebSocket;
+      });
   });
 
   afterEach(() => {
     watchLogsSpy.mockRestore();
   });
 
-  it("opens websocket and streams logs when Show/Hide logs button is toggled", async () => {
+  it("asks for the service once open and shows the lines it receives", async () => {
     const user = userEvent.setup();
-    render(
-      <table>
-        <tbody>
-          <MicroServiceRowComponent
-            microService={mockMicroservice}
-            onMicroServiceStart={mockOnStart}
-            onMicroServiceRestart={mockOnRestart}
-            onMicroServiceStop={mockOnStop}
-          />
-        </tbody>
-      </table>,
-    );
+    renderRow();
+    await toggleLogs(user);
+    expect(screen.getByText("Opening the logs")).toBeInTheDocument();
 
-    const logButton = screen.getByTitle("Show/Hide logs");
+    act(() => lastSocket().onopen?.());
+    await receive({ type: "line", text: "log line 1\n" });
 
-    await user.click(logButton);
-
-    // Simulate websocket open
-    await act(async () => {
-      if (mockWebSocket.onopen) {
-        (mockWebSocket.onopen as () => void)();
-      }
-    });
-
-    expect(mockWebSocket.send).toHaveBeenCalledWith(
+    expect(lastSocket().send).toHaveBeenCalledWith(
       JSON.stringify({ microserviceId: "test-id" }),
     );
-
-    await act(async () => {
-      if (mockWebSocket.onmessage) {
-        mockWebSocket.onmessage({
-          data: "log line 1\n",
-        });
-      }
-    });
-
-    // Check that LogViewer renders the log line
+    expect(screen.queryByText("Opening the logs")).not.toBeInTheDocument();
     expect(screen.getByTestId("log-viewer").textContent).toBe("log line 1\n");
+  });
 
-    // Close logs
-    await user.click(logButton);
-    expect(mockWebSocket.close).toHaveBeenCalledTimes(1);
+  // Criterion of EV-150: each reopening used to leave a socket open (FRS-16)
+  it("leaves one connection after opening and closing the logs three times", async () => {
+    const user = userEvent.setup();
+    renderRow();
+
+    for (let i = 0; i < 3; i++) {
+      await toggleLogs(user);
+      await toggleLogs(user);
+    }
+    await toggleLogs(user);
+
+    expect(sockets).toHaveLength(4);
+    for (const socket of sockets.slice(0, 3)) {
+      expect(socket.close).toHaveBeenCalledTimes(1);
+    }
+    expect(lastSocket().close).not.toHaveBeenCalled();
+  });
+
+  // FEA-14: the server sends the last lines again on each opening
+  it("starts from an empty view when the logs are shown again", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+    await receive({ type: "line", text: "line 1\n" });
+
+    await toggleLogs(user);
+    await toggleLogs(user);
+    await receive({ type: "line", text: "line 1\n" });
+
+    expect(screen.getByTestId("log-viewer").textContent).toBe("line 1\n");
+  });
+
+  // Criterion of EV-150 (FEA-10): a refusal is a message, not a line
+  it("shows a refusal outside the logs, without a resume", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+
+    await receive({
+      type: "error",
+      code: "access-denied",
+      message: "Your account may not read the logs of the services.",
+    });
+    act(() => lastSocket().onclose?.({ reason: "Access denied" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your account may not read the logs of the services.",
+    );
+    expect(screen.queryByTestId("log-viewer")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Resume" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when the stream ends, and resumes from an empty view", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+    await receive({ type: "line", text: "before\n" });
+    await receive({ type: "end" });
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The log stream ended",
+    );
+    expect(screen.getByTestId("log-viewer").textContent).toBe("before\n");
+
+    await user.click(screen.getByRole("button", { name: "Resume" }));
+    await receive({ type: "line", text: "after\n" });
+
+    expect(sockets).toHaveLength(2);
+    expect(sockets[0]?.close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByTestId("log-viewer").textContent).toBe("after\n");
+  });
+
+  // FRS-16, SRV-21: a connection cut by the gateway looked still live
+  it("says the connection closed, with its reason, and offers to resume", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+    await receive({ type: "line", text: "line 1\n" });
+
+    act(() => lastSocket().onclose?.({ reason: "Going away" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Connection closed (Going away). New lines are no longer shown.",
+    );
+    expect(screen.getByTestId("log-viewer").textContent).toBe("line 1\n");
+    expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
+  });
+
+  it("stops the spinner when the connection closes before any message", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+
+    act(() => lastSocket().onclose?.({ reason: "" }));
+
+    expect(screen.queryByText("Opening the logs")).not.toBeInTheDocument();
+    expect(screen.getByText("No logs received.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Connection closed. New lines are no longer shown.",
+    );
+  });
+
+  it("shows a frame that is not a message of the socket as logs", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    await toggleLogs(user);
+
+    await receive("plain text\n");
+
+    expect(screen.getByTestId("log-viewer").textContent).toBe("plain text\n");
+  });
+
+  it("says when the socket cannot be opened", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    watchLogsSpy.mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const user = userEvent.setup();
+    renderRow();
+
+    await toggleLogs(user);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The logs could not be opened.",
+    );
   });
 });
 
