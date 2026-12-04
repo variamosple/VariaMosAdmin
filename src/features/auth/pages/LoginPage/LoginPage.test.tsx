@@ -540,37 +540,84 @@ describe("LoginPage Page Component", () => {
       expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
     });
 
-    it("asks for the code after a Google sign-in", () => {
+    const answerPendingSignIn = (status: number, body: object) =>
+      server.use(
+        http.get(apiTarget("/auth/sign-in/mfa"), () =>
+          HttpResponse.json(body, { status }),
+        ),
+      );
+
+    it("asks for the code after a Google sign-in, with the days of the admin", async () => {
+      answerPendingSignIn(200, {
+        data: { mfaRequired: true, trustedDeviceDays: 7 },
+      });
       mockQueryParams.set("mfa", "required");
-      mockQueryParams.set("trustedDeviceDays", "7");
 
       renderLoginPage();
 
       expect(screen.getByLabelText("Authentication code")).toBeInTheDocument();
       expect(
-        screen.getByLabelText(
+        await screen.findByLabelText(
           "Don't ask for a code on this browser for 7 days",
         ),
       ).toBeInTheDocument();
     });
 
     // FRS-14: the address cannot make the page promise any duration
-    it.each(["1000000000", "0.5", "-3", "x"])(
-      "offers no trusted browser for %s days read in the address",
-      (days) => {
-        mockQueryParams.set("mfa", "required");
-        mockQueryParams.set("trustedDeviceDays", days);
+    it("ignores the days written in the address", async () => {
+      answerPendingSignIn(200, {
+        data: { mfaRequired: true, trustedDeviceDays: 14 },
+      });
+      mockQueryParams.set("mfa", "required");
+      mockQueryParams.set("trustedDeviceDays", "1000000000");
 
-        renderLoginPage();
+      renderLoginPage();
 
-        expect(
-          screen.getByLabelText("Authentication code"),
-        ).toBeInTheDocument();
-        expect(
-          screen.queryByLabelText(/Don't ask for a code on this browser/),
-        ).not.toBeInTheDocument();
-      },
-    );
+      expect(
+        await screen.findByLabelText(
+          "Don't ask for a code on this browser for 14 days",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("asks for the password again when no sign-in waits for a code", async () => {
+      answerPendingSignIn(401, {
+        errorCode: "UNAUTHORIZED_ACCESS",
+        message: "No sign-in waits for a code.",
+      });
+      mockQueryParams.set("mfa", "required");
+
+      renderLoginPage();
+
+      expect(
+        await screen.findByText(
+          "Your sign-in has expired, please sign in again.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
+    });
+
+    it("keeps the code step without the choice when the days cannot be read", async () => {
+      let read = false;
+      server.use(
+        http.get(apiTarget("/auth/sign-in/mfa"), () => {
+          read = true;
+          return HttpResponse.json(
+            { errorCode: 500, message: "Internal error." },
+            { status: 500 },
+          );
+        }),
+      );
+      mockQueryParams.set("mfa", "required");
+
+      renderLoginPage();
+
+      await waitFor(() => expect(read).toBe(true));
+      expect(screen.getByLabelText("Authentication code")).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText(/Don't ask for a code on this browser/),
+      ).not.toBeInTheDocument();
+    });
 
     it("sends the choice not to be asked again on this browser", async () => {
       let body: { code: string; rememberDevice: boolean } | undefined;

@@ -6,30 +6,22 @@ import {
   useSession,
 } from "@variamosple/variamos-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { queryRoleChoices } from "@/features/role-management/api/RoleRepository";
-import type { Role } from "@/features/role-management/domain/Entity/Role";
-import { queryUsers } from "@/features/user-management/api/UserRepository";
-import type { User } from "@/features/user-management/domain/Entity/User";
 import {
   countNotificationRecipients,
   dispatchNotification,
+  queryRecipientRoles,
+  searchRecipientUsers,
 } from "../api/NotificationsAdminRepository";
+import type { RecipientRole, RecipientUser } from "../domain/Recipient";
 import { NotificationsAdminPage } from "./NotificationsAdminPage";
-
-// Mock API repositories
-vi.mock("@/features/user-management/api/UserRepository", () => ({
-  queryUsers: vi.fn(),
-}));
-
-vi.mock("@/features/role-management/api/RoleRepository", () => ({
-  queryRoleChoices: vi.fn(),
-}));
 
 // The bounds stay those of the module
 vi.mock("../api/NotificationsAdminRepository", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   countNotificationRecipients: vi.fn(),
   dispatchNotification: vi.fn(),
+  queryRecipientRoles: vi.fn(),
+  searchRecipientUsers: vi.fn(),
 }));
 
 const counted = (count: number) =>
@@ -38,28 +30,23 @@ const counted = (count: number) =>
   >;
 
 describe("NotificationsAdminPage Component Tests", () => {
-  const mockUsers: User[] = [
+  // As the admin gives them to a sender: the address masked (FEA-11)
+  const mockUsers: RecipientUser[] = [
     {
       id: "user-1",
       user: "alice",
       name: "Alice Smith",
-      email: "alice@example.com",
-      isEnabled: true,
-      isDeleted: false,
-      createdAt: new Date(),
+      email: "al•••@example.com",
     },
     {
       id: "user-2",
       user: "bob",
       name: "Bob Jones",
-      email: "bob@example.com",
-      isEnabled: true,
-      isDeleted: false,
-      createdAt: new Date(),
+      email: "bo•••@example.com",
     },
   ];
 
-  const mockRoles: Role[] = [
+  const mockRoles: RecipientRole[] = [
     { id: 1, name: "Administrator" },
     { id: 2, name: "Reviewer" },
   ];
@@ -69,21 +56,17 @@ describe("NotificationsAdminPage Component Tests", () => {
     vi.mocked(useSession).mockReturnValue({
       user: {
         id: "admin",
-        permissions: [
-          "admin::notifications::dispatch",
-          "roles::query",
-          "users::query",
-        ],
+        permissions: ["admin::notifications::dispatch"],
       },
     } as never);
 
-    const usersResponse = new ResponseModel<User[]>("success");
+    const usersResponse = new ResponseModel<RecipientUser[]>("success");
     usersResponse.data = mockUsers;
-    vi.mocked(queryUsers).mockResolvedValue(usersResponse);
+    vi.mocked(searchRecipientUsers).mockResolvedValue(usersResponse);
 
-    const rolesResponse = new ResponseModel<Role[]>("success");
+    const rolesResponse = new ResponseModel<RecipientRole[]>("success");
     rolesResponse.data = mockRoles;
-    vi.mocked(queryRoleChoices).mockResolvedValue(rolesResponse);
+    vi.mocked(queryRecipientRoles).mockResolvedValue(rolesResponse);
     vi.mocked(countNotificationRecipients).mockResolvedValue(counted(2));
   });
 
@@ -140,23 +123,16 @@ describe("NotificationsAdminPage Component Tests", () => {
     expect(adminCheck).toBeChecked();
   });
 
-  // FEA-11: listing roles and searching accounts need their own rights;
-  // without them, broadcasting stays, the targeting says what it lacks
-  it("keeps only the broadcast for an account that may only dispatch", async () => {
-    vi.mocked(useSession).mockReturnValue({
-      user: { id: "sender", permissions: ["admin::notifications::dispatch"] },
-    } as never);
+  // FEA-11: the dispatch permission alone offers the three audiences; the
+  // roles and the accounts come from the routes of the recipients
+  it("offers every audience to an account that may only dispatch", async () => {
     render(<NotificationsAdminPage />);
 
     expect(await screen.findByLabelText(/Broadcast/i)).toBeEnabled();
-    expect(screen.getByLabelText(/By Role/i)).toBeDisabled();
-    expect(screen.getByLabelText(/Specific Users/i)).toBeDisabled();
-    expect(
-      screen.getByText(
-        "By Role needs roles::query. Specific Users needs users::query.",
-      ),
-    ).toBeInTheDocument();
-    expect(queryRoleChoices).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/By Role/i)).toBeEnabled();
+    expect(screen.getByLabelText(/Specific Users/i)).toBeEnabled();
+    expect(screen.queryByText(/needs roles::query/)).not.toBeInTheDocument();
+    await waitFor(() => expect(queryRecipientRoles).toHaveBeenCalledTimes(1));
   });
 
   it("sends to the users chosen with the server search", async () => {
@@ -173,7 +149,7 @@ describe("NotificationsAdminPage Component Tests", () => {
     );
 
     expect(
-      screen.getByText("Alice Smith (alice@example.com)"),
+      screen.getByText("Alice Smith (al•••@example.com)"),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox")).toHaveValue("");
 
@@ -202,13 +178,13 @@ describe("NotificationsAdminPage Component Tests", () => {
     );
 
     expect(
-      screen.queryByText("Alice Smith (alice@example.com)"),
+      screen.queryByText("Alice Smith (al•••@example.com)"),
     ).not.toBeInTheDocument();
   });
 
   it("shows a failed roles load and loads them again on Retry", async () => {
-    vi.mocked(queryRoleChoices).mockResolvedValueOnce(
-      new ResponseModel<Role[]>("queryRoles").withError(
+    vi.mocked(queryRecipientRoles).mockResolvedValueOnce(
+      new ResponseModel<RecipientRole[]>("queryRoles").withError(
         500,
         "The roles could not be read.",
       ),
@@ -225,10 +201,10 @@ describe("NotificationsAdminPage Component Tests", () => {
   });
 
   it("says when only part of the roles is listed", async () => {
-    const rolesResponse = new ResponseModel<Role[]>("queryRoles");
+    const rolesResponse = new ResponseModel<RecipientRole[]>("queryRoles");
     rolesResponse.data = mockRoles;
     rolesResponse.totalCount = 120;
-    vi.mocked(queryRoleChoices).mockResolvedValue(rolesResponse);
+    vi.mocked(queryRecipientRoles).mockResolvedValue(rolesResponse);
     render(<NotificationsAdminPage />);
 
     await userEvent.click(await screen.findByLabelText(/By Role/i));

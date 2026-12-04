@@ -8,27 +8,30 @@ import {
   useState,
 } from "react";
 import { Alert, Badge, Button, Form, Spinner } from "react-bootstrap";
-import { queryUsers } from "@/features/user-management/api/UserRepository";
-import type { User } from "@/features/user-management/domain/Entity/User";
-import { UsersFilter } from "@/features/user-management/domain/Entity/UsersFilter";
 import useListenOutsideClicks from "@/shared/hooks/useListenOutsideClicks";
+import {
+  RECIPIENT_SEARCH_MAX,
+  RECIPIENT_USERS_PAGE_SIZE,
+  searchRecipientUsers,
+} from "../../api/NotificationsAdminRepository";
+import type { RecipientUser } from "../../domain/Recipient";
 
-const RECIPIENT_PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
 
-const label = (user: User) => user.name || user.user || "User";
-const detail = (user: User) => user.email || user.user || user.id;
+const label = (user: RecipientUser) => user.name || user.user || "User";
+// The address is masked by the admin: it only tells two namesakes apart
+const detail = (user: RecipientUser) => user.email || user.user || user.id;
 
 export interface UserRecipientPickerProps {
-  selected: User[];
-  onAdd: (user: User) => void;
+  selected: RecipientUser[];
+  onAdd: (user: RecipientUser) => void;
   onRemove: (userId: string) => void;
 }
 
 type Search =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "done"; users: User[] };
+  | { status: "done"; users: RecipientUser[] };
 
 // The users matching what is typed, searched once the typing pauses
 const useUserSearch = (open: boolean, query: string) => {
@@ -39,13 +42,8 @@ const useUserSearch = (open: boolean, query: string) => {
   const fetchUsers = useCallback((term: string) => {
     const request = ++latestRef.current;
     setSearch({ status: "loading" });
-    void queryUsers(
-      new UsersFilter({
-        search: term.trim() || undefined,
-        pageNumber: 1,
-        pageSize: RECIPIENT_PAGE_SIZE,
-      }),
-    ).then((response) => {
+    // Active accounts only, with the dispatch permission (FEA-11)
+    void searchRecipientUsers(term).then((response) => {
       if (request !== latestRef.current) return;
       if (response.errorCode) {
         setSearch({
@@ -86,9 +84,7 @@ const SelectedUsers: FC<Omit<UserRecipientPickerProps, "onAdd">> = ({
           variant="link"
           className="p-0 text-white border-0 d-flex align-items-center"
           aria-label={`Remove ${label(user)}`}
-          onClick={() => {
-            if (user.id) onRemove(user.id);
-          }}
+          onClick={() => onRemove(user.id)}
           style={{ lineHeight: 1, boxShadow: "none" }}
         >
           &times;
@@ -101,10 +97,10 @@ const SelectedUsers: FC<Omit<UserRecipientPickerProps, "onAdd">> = ({
 interface ResultsProps {
   listId: string;
   search: Search;
-  options: User[];
+  options: RecipientUser[];
   active: number;
   setActive: (index: number) => void;
-  onAdd: (user: User) => void;
+  onAdd: (user: RecipientUser) => void;
   onRetry: () => void;
 }
 
@@ -176,10 +172,10 @@ const SearchResults: FC<ResultsProps> = (props) => {
         ))}
       </div>
       {search.status === "done" &&
-        search.users.length === RECIPIENT_PAGE_SIZE && (
+        search.users.length === RECIPIENT_USERS_PAGE_SIZE && (
           <div className="p-2 small text-muted">
-            First {RECIPIENT_PAGE_SIZE} results: type more of the name or email
-            to narrow them.
+            First {RECIPIENT_USERS_PAGE_SIZE} results: type more of the name to
+            narrow them.
           </div>
         )}
     </div>
@@ -209,16 +205,13 @@ export const UserRecipientPicker: FC<UserRecipientPickerProps> = ({
   const { search, fetchUsers } = useUserSearch(open, query);
 
   const selectedIds = new Set(selected.map((user) => user.id));
-  // Disabled and deleted accounts receive nothing: they are not offered
+  // The admin lists active accounts only; the chosen ones are not offered
   const options =
     search.status === "done"
-      ? search.users.filter(
-          (user) =>
-            user.isEnabled && !user.isDeleted && !selectedIds.has(user.id),
-        )
+      ? search.users.filter((user) => !selectedIds.has(user.id))
       : [];
 
-  const add = (user: User) => {
+  const add = (user: RecipientUser) => {
     onAdd(user);
     setQuery("");
     close();
@@ -259,7 +252,8 @@ export const UserRecipientPicker: FC<UserRecipientPickerProps> = ({
           aria-activedescendant={
             open && options[active] ? optionIdOf(listId, active) : undefined
           }
-          placeholder="Search user by name or email..."
+          placeholder="Search user by name or user name..."
+          maxLength={RECIPIENT_SEARCH_MAX}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);

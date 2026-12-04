@@ -66,4 +66,35 @@ test.describe("Notifications Admin - Real E2E Flows", () => {
       "Notifications dispatched successfully!",
     );
   });
+
+  // FEA-11: roles and accounts come from the routes of the recipients, under
+  // the dispatch permission; active accounts only, the address masked
+  test("should target a role and an active account through the recipient routes", async ({
+    page,
+  }) => {
+    await login(page, adminEmail, adminPassword);
+    await page.goto(
+      "http://localhost:3000/variamos_admin/#/admin/notifications",
+    );
+    await expect(page.locator("h4")).toContainText(
+      "Manual Notifications Dashboard",
+    );
+
+    await page.getByLabel(/By Role/).check();
+    await expect(
+      page.getByLabel("Administrator", { exact: true }),
+    ).toBeVisible();
+
+    await page.getByLabel(/Specific Users/).check();
+    const search = page.getByRole("combobox", { name: "Search users" });
+    await search.fill(`user_test_${suffix}`);
+    await expect(
+      page.getByRole("option", {
+        name: "User Test (us•••@variamos-test.com)",
+      }),
+    ).toBeVisible();
+
+    await search.fill(`disabled_test_${suffix}`);
+    await expect(page.getByText("No matching users found")).toBeVisible();
+  });
 });

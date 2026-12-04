@@ -96,3 +96,60 @@ test.describe("Auth - second factor (mocked)", () => {
     await expect(page).toHaveURL(/#\/login/);
   });
 });
+
+// Back from Google with a second factor: the trusted days come from the
+// admin, not from the address (FRS-14)
+test.describe("Auth - second factor after Google (mocked)", () => {
+  test.beforeEach(async ({ page, context }) => {
+    await context.clearCookies();
+    await page.route("**/auth/session-info", (route) =>
+      route.fulfill(
+        json({ errorCode: 401, message: "Your session has expired." }, 401),
+      ),
+    );
+  });
+
+  test("offers the days the admin allows, whatever the address says", async ({
+    page,
+  }) => {
+    await page.route("**/auth/sign-in/mfa", (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill(
+            json({ data: { mfaRequired: true, trustedDeviceDays: 14 } }),
+          )
+        : route.fallback(),
+    );
+
+    await page.goto(
+      "http://localhost:3000/#/login?mfa=required&trustedDeviceDays=1000",
+    );
+
+    await expect(page.getByLabel("Authentication code")).toBeVisible();
+    await expect(
+      page.getByLabel("Don't ask for a code on this browser for 14 days"),
+    ).toBeVisible();
+  });
+
+  test("asks for the password again when no sign-in waits for a code", async ({
+    page,
+  }) => {
+    await page.route("**/auth/sign-in/mfa", (route) =>
+      route.fulfill(
+        json(
+          {
+            errorCode: "UNAUTHORIZED_ACCESS",
+            message: "No sign-in waits for a code.",
+          },
+          401,
+        ),
+      ),
+    );
+
+    await page.goto("http://localhost:3000/#/login?mfa=required");
+
+    await expect(page.getByRole("alert")).toHaveText(
+      "Your sign-in has expired, please sign in again.",
+    );
+    await expect(page.locator('input[name="password"]')).toBeVisible();
+  });
+});

@@ -101,12 +101,8 @@ test.describe("Accessibility - signed in screens", () => {
   test("the notifications page has no WCAG A or AA violation", async ({
     page,
   }) => {
-    await signIn(page, [
-      "admin::notifications::dispatch",
-      "users::query",
-      "roles::query",
-    ]);
-    await page.route("**/v1/roles*", (route) =>
+    await signIn(page, ["admin::notifications::dispatch"]);
+    await page.route("**/v1/admin/notifications/recipients/roles*", (route) =>
       route.fulfill(json({ data: [{ id: 1, name: "Administrator" }] })),
     );
 
