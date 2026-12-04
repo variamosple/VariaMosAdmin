@@ -6,6 +6,7 @@ import {
   confirmMfaEnrollment,
   disableMfa,
   getMfaStatus,
+  getPendingSignIn,
   requestSignInMfa,
   startMfaEnrollment,
 } from "./MfaRepository";
@@ -101,5 +102,53 @@ describe("requestSignIn", () => {
 
     expect(response.errorCode).toBeFalsy();
     expect(response.data?.redirect).toBe("http://home");
+  });
+});
+
+describe("getPendingSignIn", () => {
+  it("reads the days a browser may skip the code", async () => {
+    server.use(
+      http.get(apiTarget("/auth/sign-in/mfa"), () =>
+        HttpResponse.json({
+          data: { mfaRequired: true, trustedDeviceDays: 30 },
+        }),
+      ),
+    );
+
+    const response = await getPendingSignIn();
+
+    expect(response.errorCode).toBeFalsy();
+    expect(response.data).toEqual({ mfaRequired: true, trustedDeviceDays: 30 });
+  });
+
+  it("gives the refusal when no sign-in waits for a code", async () => {
+    server.use(
+      http.get(apiTarget("/auth/sign-in/mfa"), () =>
+        HttpResponse.json(
+          {
+            errorCode: "UNAUTHORIZED_ACCESS",
+            message: "No sign-in waits for a code.",
+          },
+          { status: 401 },
+        ),
+      ),
+    );
+
+    const response = await getPendingSignIn();
+
+    expect(response.errorCode).toBe("UNAUTHORIZED_ACCESS");
+  });
+
+  it("refuses an answer without its days", async () => {
+    server.use(
+      http.get(apiTarget("/auth/sign-in/mfa"), () =>
+        HttpResponse.json({ data: { mfaRequired: true } }),
+      ),
+    );
+
+    const response = await getPendingSignIn();
+
+    expect(response.errorCode).toBeTruthy();
+    expect(response.data).toBeFalsy();
   });
 });

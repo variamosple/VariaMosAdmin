@@ -1,5 +1,10 @@
 import * as z from "zod/mini";
-import type { MfaEnrollment, MfaRecoveryCodes, MfaStatus } from "../domain/Mfa";
+import type {
+  MfaEnrollment,
+  MfaRecoveryCodes,
+  MfaStatus,
+  PendingSignIn,
+} from "../domain/Mfa";
 
 // Answers of the two-factor routes of one's own account (EV-97 phase 2)
 
@@ -16,3 +21,9 @@ export const mfaEnrollmentSchema: z.ZodMiniType<MfaEnrollment> = z.looseObject({
 
 export const recoveryCodesSchema: z.ZodMiniType<MfaRecoveryCodes> =
   z.looseObject({ recoveryCodes: z.array(z.string()) });
+
+/** The sign-in that waits for the code, as `GET /auth/sign-in/mfa` reads it. */
+export const pendingSignInSchema: z.ZodMiniType<PendingSignIn> = z.looseObject({
+  mfaRequired: z.literal(true),
+  trustedDeviceDays: z.number(),
+});

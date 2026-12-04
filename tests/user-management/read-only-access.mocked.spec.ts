@@ -137,26 +137,45 @@ test.describe("Monitoring by rights (FEA-09)", () => {
 });
 
 test.describe("Notifications by rights (FEA-11)", () => {
-  test("keeps the broadcast and says what targeting needs", async ({
+  test("targets roles and accounts with the dispatch permission only", async ({
     page,
   }) => {
     await mockSignedIn(page, ["admin::notifications::dispatch"]);
-    let rolesRead = 0;
+    let managementRead = 0;
     await page.route("**/v1/roles*", (route) => {
-      rolesRead += 1;
+      managementRead += 1;
       return route.fulfill(page1([]));
     });
+    await page.route("**/v1/users*", (route) => {
+      managementRead += 1;
+      return route.fulfill(page1([]));
+    });
+    await page.route("**/v1/admin/notifications/recipients/roles*", (route) =>
+      route.fulfill(page1([{ id: 1, name: "Administrator" }])),
+    );
+    await page.route("**/v1/admin/notifications/recipients/users*", (route) =>
+      route.fulfill(
+        page1([
+          {
+            id: "u1",
+            name: "Alice Smith",
+            user: "alice",
+            email: "al•••@x.org",
+          },
+        ]),
+      ),
+    );
 
     await page.goto("http://localhost:3000/#/admin/notifications");
 
     await expect(page.getByLabel(/Broadcast/)).toBeEnabled();
-    await expect(page.getByLabel(/By Role/)).toBeDisabled();
-    await expect(page.getByLabel(/Specific Users/)).toBeDisabled();
+    await page.getByLabel(/By Role/).check();
+    await expect(page.getByLabel("Administrator")).toBeVisible();
+    await page.getByLabel(/Specific Users/).check();
+    await page.getByRole("combobox", { name: "Search users" }).fill("Ali");
     await expect(
-      page.getByText(
-        "By Role needs roles::query. Specific Users needs users::query.",
-      ),
+      page.getByRole("option", { name: "Alice Smith (al•••@x.org)" }),
     ).toBeVisible();
-    expect(rolesRead).toBe(0);
+    expect(managementRead).toBe(0);
   });
 });
