@@ -113,10 +113,14 @@ test.describe("Session end and guest secret (variamos-components 0.15.0)", () =>
       return route.fulfill(json({ data: null }));
     });
     let signIns = 0;
+    // The page loads itself again after the sign in, to read the new
+    // session (pageLoader): the test waits for that load before acting
     const signInAsGuest = async () => {
       await page.goto("http://localhost:3000/#/login");
+      const reloaded = page.waitForEvent("load");
       await page.getByRole("button", { name: "Continue as a Guest" }).click();
       await expect.poll(() => bodies.length).toBe(signIns + 1);
+      await reloaded;
       signIns += 1;
     };
 
