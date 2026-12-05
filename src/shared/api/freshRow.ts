@@ -24,7 +24,7 @@ export const changeFreshRow = async <
   const page = await readPage();
   if (page.errorCode) {
     return new ResponseModel<Answer>(page.transactionId).withError(
-      Number(page.errorCode) || 500,
+      page.errorCode,
       page.message ?? "",
     );
   }
