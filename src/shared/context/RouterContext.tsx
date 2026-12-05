@@ -17,7 +17,9 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { safeRedirectOf } from "@/shared/domain/SafeRedirect";
+
+/** A scheme other than http(s): "javascript:", "data:", "vbscript:"... */
+const OTHER_SCHEME = /^(?!https?:)[a-z][a-z\d+.-]*:/i;
 
 export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
   children,
@@ -38,14 +40,16 @@ export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
     ) => {
       const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
       const fullBase = window.location.origin + base;
+      // Only a web address leaves the application, whoever asked for it
+      // (FRS-23). Since components 0.16, isAbsoluteUrl is true for http(s)
+      // addresses only: "javascript://x%0a..." would otherwise become a
+      // route of the hash router
+      if (OTHER_SCHEME.test(url)) {
+        console.warn("Navigation refused: not a web address");
+        return;
+      }
       if (isAbsoluteUrl(url) && !url.startsWith(fullBase)) {
-        // "javascript://x%0a..." passes isAbsoluteUrl: only a web address
-        // leaves the application, whoever asked for it (FRS-23)
-        if (safeRedirectOf(url)) {
-          window.open(url, options?.target || "_self");
-        } else {
-          console.warn("Navigation refused: not a web address");
-        }
+        window.open(url, options?.target || "_self");
         return;
       }
       // An address of this application, in full or from its base path
