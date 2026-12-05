@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import * as AxiosConfig from "@/shared/infrastructure/AxiosConfig";
 import { SecurityWrapper } from "./index";
 
-const mockCheckSession = vi.hoisted(() => vi.fn());
+// checkSession() resolves to whether the session holds (components 0.16)
+const mockCheckSession = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock("@variamosple/variamos-components", () => ({
   hasUnsavedInput: () => false,
   useSession: () => ({ checkSession: mockCheckSession }),

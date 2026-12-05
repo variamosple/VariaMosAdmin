@@ -93,6 +93,21 @@ const NavigateTo = ({ url }: { url: string }) => {
   );
 };
 
+// What ProtectedRoute of the library does on a refused page
+const ReplaceTo = () => {
+  const ctx = useContext(
+    RouterContext as React.Context<RouterContextProps | null>,
+  );
+  return (
+    <button
+      type="button"
+      onClick={() => ctx?.navigate("/403", { replace: true })}
+    >
+      Refuse
+    </button>
+  );
+};
+
 describe("RouterContext & RouterContextProvider", () => {
   const mockNavigate = vi.fn();
   const mockLocation = { pathname: "/current-page" };
@@ -149,6 +164,20 @@ describe("RouterContext & RouterContextProvider", () => {
 
     await user.click(screen.getByTestId("navigate-btn"));
     expect(mockNavigate).toHaveBeenCalledWith("/home", { target: "_blank" });
+  });
+
+  // ProtectedRoute of the library asks { replace: true } since 0.16: "Back"
+  // from the refused page must not come back to it
+  it("gives replace to the router", async () => {
+    const user = userEvent.setup();
+    render(
+      <RouterContextProvider>
+        <ReplaceTo />
+      </RouterContextProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Refuse" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/403", { replace: true });
   });
 
   it("opens absolute URL in new window/tab if not in same origin", async () => {
