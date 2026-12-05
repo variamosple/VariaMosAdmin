@@ -50,8 +50,8 @@ vi.mock("@variamosple/variamos-components", async () => {
       ),
     },
     getBasePath: () => "/vms",
-    // As the library tests it: any "scheme://host" (FRS-23)
-    isAbsoluteUrl: (url: string) => /^[a-z]+:\/\/[^/]+/i.test(url),
+    // As the library since 0.16: a web address with a host (FRS-23)
+    isAbsoluteUrl: (url: string) => /^https?:\/\/[^/]+/i.test(url),
   };
 });
 
@@ -231,9 +231,10 @@ describe("RouterContext & RouterContextProvider", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  // FRS-23: these pass isAbsoluteUrl, and javascript:// runs its script
+  // FRS-23: javascript:// runs its script; none of these is a route either
   it.each([
     "javascript://x%0aalert(1)",
+    "javascript:alert(1)",
     "JavaScript://x%0aalert(1)",
     "data://text/html,x",
     "vbscript://x",
