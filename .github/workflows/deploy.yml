@@ -8,9 +8,11 @@
 # REACT_APP_* variables of the organization, shared with other front ends.
 #
 # The shared workflow is named by its commit (tag v2.1), not by a tag that can
-# move, and gets only the secrets it reads (FRS-21). Its deploy key,
-# VARIAMOS_AWS_PEM, comes from the "production" environment of this
-# repository and is not passed here.
+# move, and gets only the secrets it reads (FRS-21). The deploy key,
+# VARIAMOS_AWS_PEM, exists only in the "production" environment of this
+# repository: it is passed by name too, and the job of the shared workflow,
+# which sets that environment, gets its value. Not passed, it is an empty
+# string there, without error (run of 2026-12-05).
 name: deploy
 
 on:
@@ -44,3 +46,4 @@ jobs:
       ACRUSERNAME_DOKCERHUB: ${{ secrets.ACRUSERNAME_DOKCERHUB }}
       ACRUSERPASSWORD_DOKCERHUB: ${{ secrets.ACRUSERPASSWORD_DOKCERHUB }}
       AWS_HOST: ${{ secrets.AWS_HOST }}
+      VARIAMOS_AWS_PEM: ${{ secrets.VARIAMOS_AWS_PEM }}
