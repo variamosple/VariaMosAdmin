@@ -67,7 +67,10 @@ jobs:
         uses: actions/checkout@v7
 
       # A pull request from a fork tests main: the name of its branch says
-      # nothing about the branches of variamos_ms_admin (FRS-28)
+      # nothing about the branches of variamos_ms_admin (FRS-28).
+      # A Dependabot branch tests main too: the same update of an action
+      # gets the same branch name in both repositories, and the backend one
+      # can be days behind main (#268 ran against variamos_ms_admin #316).
       - name: Resolve backend ref (same branch name if it exists, else main)
         id: backend-ref
         env:
@@ -77,6 +80,9 @@ jobs:
         run: |
           if [ "$FROM_FORK" = "true" ]; then
             echo "Pull request from a fork; using main."
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          elif [[ "$BRANCH" == dependabot/* ]]; then
+            echo "Dependabot branch; using main."
             echo "ref=main" >> "$GITHUB_OUTPUT"
           elif gh api "repos/variamosple/variamos_ms_admin/branches/${BRANCH//\//%2F}" >/dev/null 2>&1; then
             echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
