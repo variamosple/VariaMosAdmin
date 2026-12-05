@@ -3,7 +3,14 @@
 #
 # The build settings are public addresses (A1): the image keeps them in
 # etc/nginx/variamos/build.env, the only file the image check accepts. The
-# .env of the repository is for local work and is replaced here.
+# .env of the repository is for local work and is replaced here. The
+# application reads only VITE_* names; the values still come from the
+# REACT_APP_* variables of the organization, shared with other front ends.
+#
+# The shared workflow is named by its commit (tag v2.1), not by a tag that can
+# move, and gets only the secrets it reads (FRS-21). Its deploy key,
+# VARIAMOS_AWS_PEM, comes from the "production" environment of this
+# repository and is not passed here.
 name: deploy
 
 on:
@@ -11,9 +18,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
-    uses: variamosple/.github/.github/workflows/deploy.yml@v2
+    uses: variamosple/.github/.github/workflows/deploy.yml@2740c6ee2d9fca04c7baac8ce2122a227fab9a45 # v2.1
     with:
       image: variamosadmin
       service: variamosadminaws
@@ -21,22 +31,16 @@ jobs:
       scan: block
       allowed-files: etc/nginx/variamos/build.env
       build-env: |
-        REACT_APP_ADMIN_API_URL=${{ vars.REACT_APP_ADMIN_API_URL }}
         VITE_ADMIN_API_URL=${{ vars.REACT_APP_ADMIN_API_URL }}
-        REACT_APP_ADMIN_WS_URL=${{ vars.REACT_APP_ADMIN_WS_URL }}
         VITE_ADMIN_WS_URL=${{ vars.REACT_APP_ADMIN_WS_URL }}
-        REACT_APP_LANGUAGES_API_URL=${{ vars.REACT_APP_LANGUAGES_API_URL }}
         VITE_LANGUAGES_API_URL=${{ vars.REACT_APP_LANGUAGES_API_URL }}
-        REACT_APP_PROJECTS_API_URL=${{ vars.REACT_APP_PROJECTS_API_URL }}
         VITE_PROJECTS_API_URL=${{ vars.REACT_APP_PROJECTS_API_URL }}
-        REACT_APP_GOOGLE_CLIENT_ID=${{ vars.REACT_APP_GOOGLE_CLIENT_ID }}
         VITE_GOOGLE_CLIENT_ID=${{ vars.REACT_APP_GOOGLE_CLIENT_ID }}
-        REACT_APP_GOOGLE_REDIRECT_URI=${{ vars.REACT_APP_GOOGLE_REDIRECT_URI }}
         VITE_GOOGLE_REDIRECT_URI=${{ vars.REACT_APP_GOOGLE_REDIRECT_URI }}
-        REACT_APP_LOGIN_URL="${{ vars.REACT_APP_LOGIN_URL }}"
         VITE_LOGIN_URL="${{ vars.REACT_APP_LOGIN_URL }}"
-        REACT_APP_HOME_PAGE="${{ vars.REACT_APP_HOME_PAGE }}"
         VITE_HOME_PAGE="${{ vars.REACT_APP_HOME_PAGE }}"
-        REACT_APP_NOTIFICATION_API_URL="${{ vars.REACT_APP_NOTIFICATION_API_URL }}"
         VITE_NOTIFICATION_API_URL="${{ vars.REACT_APP_NOTIFICATION_API_URL }}"
-    secrets: inherit
+    secrets:
+      ACRUSERNAME_DOKCERHUB: ${{ secrets.ACRUSERNAME_DOKCERHUB }}
+      ACRUSERPASSWORD_DOKCERHUB: ${{ secrets.ACRUSERPASSWORD_DOKCERHUB }}
+      AWS_HOST: ${{ secrets.AWS_HOST }}
