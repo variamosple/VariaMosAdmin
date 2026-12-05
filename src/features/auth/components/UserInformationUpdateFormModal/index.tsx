@@ -36,6 +36,7 @@ const PersonalInformationUpdateForModalDialog: FC<
     data: countries = [],
     isLoading: isLoadingCountries,
     isLoaded: areCountriesLoaded,
+    error: countriesError,
     loadData,
   } = useQuery<null, Country[]>({
     queryFunction: queryCountries,
@@ -116,6 +117,24 @@ const PersonalInformationUpdateForModalDialog: FC<
             <Form.Label className="form-label align-self-start m-0">
               Country
             </Form.Label>
+
+            {/* A failed list says why, with a new try (FRS-19) */}
+            {countriesError && !isLoadingCountries ? (
+              <Alert
+                variant="danger"
+                className="py-2 mb-2 d-flex align-items-center gap-2"
+              >
+                <span>{countriesError}</span>
+                <Button
+                  size="sm"
+                  variant="outline-danger"
+                  className="ms-auto"
+                  onClick={() => void loadData(null)}
+                >
+                  Retry
+                </Button>
+              </Alert>
+            ) : null}
 
             {isLoadingCountries ? (
               <span className="d-block">Loading Countries...</span>

@@ -107,7 +107,7 @@ export const ModelSearchForm: FC<ModelSearchFormProps> = ({
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
     watch,
   } = useForm<ModelSearchFormFields>({
     defaultValues: {
@@ -121,25 +121,24 @@ export const ModelSearchForm: FC<ModelSearchFormProps> = ({
     },
   });
 
-  const _values = watch();
+  const values = watch();
+
+  // The fields are not reset after a search: a key typed meanwhile is kept
+  const submit: SubmitHandler<ModelSearchFormFields> = useCallback(
+    (data) => onSubmit(filterOf(data)),
+    [onSubmit],
+  );
+  const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
+  const { searchNow, markSearched } = useSearchAsTyped(values, search);
 
   const onReset = () => {
     reset(EMPTY_SEARCH);
+    markSearched(EMPTY_SEARCH);
     onSearchReset();
   };
 
-  const submit: SubmitHandler<ModelSearchFormFields> = useCallback(
-    (data) => {
-      onSubmit(filterOf(data));
-      reset(data);
-    },
-    [onSubmit, reset],
-  );
-  const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
-  useSearchAsTyped(isDirty, search);
-
   return (
-    <Form onSubmit={search}>
+    <Form onSubmit={searchNow}>
       <Row className="d-flex align-items-end mb-3">
         <Col xs={12} sm lg={3}>
           <Form.Group className="w-100" controlId="name">

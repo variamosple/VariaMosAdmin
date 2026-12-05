@@ -1,32 +1,24 @@
-import { type FC, useEffect, useState } from "react";
+import type { FC } from "react";
 import { getBackupStatus } from "../../api/MicroServiceRepository";
-import { type BackupSummary, backupSummaryOf } from "../../domain/backupStatus";
+import { backupSummaryOf } from "../../domain/backupStatus";
+import { notReadAgainSince, useLastReading } from "../../hooks/useLastReading";
 
 /**
  * The state of the nightly database backup, under the page title (EV-86).
- * Loaded again with the list; nothing is shown when it cannot be read.
+ * Loaded again with the list; a failed reading keeps the last state, said
+ * as not read again (FEA-15).
  */
 export const BackupStatusLine: FC<{ refreshedAt: Date }> = ({
   refreshedAt,
 }) => {
-  const [summary, setSummary] = useState<BackupSummary | null>(null);
-  const refreshedAtMs = refreshedAt.getTime();
+  const { reading, failed } = useLastReading(getBackupStatus, refreshedAt);
 
-  useEffect(() => {
-    let current = true;
-    void getBackupStatus().then((response) => {
-      if (!current) return;
-      setSummary(
-        response.data && !response.errorCode
-          ? backupSummaryOf(response.data, new Date(refreshedAtMs))
-          : null,
-      );
-    });
-    return () => {
-      current = false;
-    };
-  }, [refreshedAtMs]);
-
+  if (!reading) {
+    return failed ? (
+      <p className="small mb-3 text-muted">The backup status cannot be read.</p>
+    ) : null;
+  }
+  const summary = backupSummaryOf(reading.data, reading.readAt);
   if (!summary) return null;
   return (
     <p
@@ -34,6 +26,11 @@ export const BackupStatusLine: FC<{ refreshedAt: Date }> = ({
       role={summary.ok ? undefined : "alert"}
     >
       {summary.text}
+      {failed ? (
+        <span className="d-block text-muted fw-normal">
+          {notReadAgainSince(reading.readAt)}
+        </span>
+      ) : null}
     </p>
   );
 };

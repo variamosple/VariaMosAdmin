@@ -3,41 +3,11 @@ import { expect, test } from "../helpers/mockedTest";
 import { mockSignedIn } from "../helpers/session";
 
 test.describe("Admin - Bug Tracker E2E Flows", () => {
-  const adminEmail = "admin@variamos-test.com";
-  const adminPassword = "Password123!";
-
   test.beforeEach(async ({ page, context }) => {
     await context.clearCookies();
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    await page.route("**/auth/sign-in", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            user: {
-              id: "1",
-              user: "admin_test",
-              name: "Admin Test",
-              email: "admin@variamos-test.com",
-              roles: ["Admin"],
-              permissions: [
-                "bugs::query",
-                "bugs::update",
-                "bugs::sync",
-                "users::query",
-                "admin::languages::query",
-                "admin::projects::query",
-                "admin::models::query",
-              ],
-            },
-            authToken: "fake-jwt-token",
-          },
-        }),
-      });
-    });
-
+    // The session is open from the start: no sign-in form is shown (FRS-26)
     await mockSignedIn(
       page,
       [
@@ -180,25 +150,16 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
 
-  const loginAndGoToBugs = async (page: Page) => {
+  // The session is open: the home page, then the menu. A dialog shown on
+  // arrival would take the click and fail the test, rather than be skipped
+  // or not depending on the speed of the render (FRS-26)
+  const goToBugs = async (page: Page) => {
     await page.goto("http://localhost:3000");
-
-    const emailLocator = page.getByLabel("Email");
-    if (await emailLocator.isVisible()) {
-      await emailLocator.fill(adminEmail);
-      await page.getByLabel("Password").fill(adminPassword);
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    }
-
-    const modal = page.getByRole("dialog");
-    if (await modal.isVisible()) {
-      await modal.getByRole("button", { name: "Cancel" }).click();
-    }
 
     await page.getByText("Bugs", { exact: true }).click();
   };
 
-  test("should log in as admin and navigate to the Bug Tracker dashboard", async ({
+  test("should open the Bug Tracker dashboard from the menu of a signed in admin", async ({
     page,
   }) => {
     await page.route("**/bugs*", async (route) => {
@@ -211,19 +172,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
 
     await page.goto("http://localhost:3000");
 
-    const emailLocator = page.getByLabel("Email");
-    if (await emailLocator.isVisible()) {
-      await emailLocator.fill(adminEmail);
-      await page.getByLabel("Password").fill(adminPassword);
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    }
-
     await expect(page).toHaveURL("http://localhost:3000/");
-
-    const modal = page.getByRole("dialog");
-    if (await modal.isVisible()) {
-      await modal.getByRole("button", { name: "Cancel" }).click();
-    }
 
     await page.getByText("Bugs", { exact: true }).click();
     await expect(page).toHaveURL(/.*\/bugs/);
@@ -276,7 +225,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       }
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
 
     await expect(page.getByRole("tab", { selected: true })).toContainText(
       "GitHub Bugs",
@@ -341,7 +290,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       });
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
 
     const rows = bugRows(page);
     await expect(rows.nth(0)).toContainText("Unassigned");
@@ -401,7 +350,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       });
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
 
     const rows = bugRows(page);
     const modal = page.getByRole("dialog");
@@ -477,7 +426,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       });
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
 
     await page.getByText("Local Inbox").click();
 
@@ -556,7 +505,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       });
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
     await page.getByText("Trash Bin").click();
 
     const row = bugRows(page).first();
@@ -596,7 +545,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       }
     });
 
-    await loginAndGoToBugs(page);
+    await goToBugs(page);
 
     await page.getByRole("button", { name: "Report a Bug" }).click();
     await expect(
@@ -665,18 +614,6 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
     });
 
     await page.goto("http://localhost:3000");
-
-    const emailLocator = page.getByLabel("Email");
-    if (await emailLocator.isVisible()) {
-      await emailLocator.fill(adminEmail);
-      await page.getByLabel("Password").fill(adminPassword);
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    }
-
-    const modal = page.getByRole("dialog");
-    if (await modal.isVisible()) {
-      await modal.getByRole("button", { name: "Cancel" }).click();
-    }
 
     const dropdownToggle = page.locator(
       ".variamos-header-options > .dropdown-toggle",

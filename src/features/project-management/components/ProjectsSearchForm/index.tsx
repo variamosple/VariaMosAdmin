@@ -28,6 +28,12 @@ interface ProjectSearchFormFields {
   isDeleted?: string;
 }
 
+const EMPTY_SEARCH: ProjectSearchFormFields = {
+  name: "",
+  isTemplate: "all",
+  isDeleted: "false",
+};
+
 export const ProjectSearchForm: FC<ProjectSearchFormProps> = ({
   onSubmit,
   isLoading,
@@ -38,7 +44,7 @@ export const ProjectSearchForm: FC<ProjectSearchFormProps> = ({
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
     watch,
   } = useForm<ProjectSearchFormFields>({
     defaultValues: {
@@ -51,12 +57,7 @@ export const ProjectSearchForm: FC<ProjectSearchFormProps> = ({
     },
   });
 
-  const _values = watch();
-
-  const onReset = () => {
-    reset({ name: "", isTemplate: "all", isDeleted: "false" });
-    onSearchReset();
-  };
+  const values = watch();
 
   const submit: SubmitHandler<ProjectSearchFormFields> = useCallback(
     (data) => {
@@ -92,16 +93,22 @@ export const ProjectSearchForm: FC<ProjectSearchFormProps> = ({
           includeDeleted,
         }),
       );
-      reset(data);
+      // The fields are not reset after a search: a key typed meanwhile is kept
     },
-    [onSubmit, reset],
+    [onSubmit],
   );
 
   const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
-  useSearchAsTyped(isDirty, search);
+  const { searchNow, markSearched } = useSearchAsTyped(values, search);
+
+  const onReset = () => {
+    reset(EMPTY_SEARCH);
+    markSearched(EMPTY_SEARCH);
+    onSearchReset();
+  };
 
   return (
-    <Form onSubmit={handleSubmit(submit)}>
+    <Form onSubmit={searchNow}>
       <Row className="d-flex align-items-end mb-3">
         <Col xs={12} sm lg={4}>
           <Form.Group className="w-100" controlId="name">

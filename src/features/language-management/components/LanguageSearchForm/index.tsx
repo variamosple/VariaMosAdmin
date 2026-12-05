@@ -14,6 +14,9 @@ export interface LanguageSearchFormProps {
   // The search restored from the address (UX-26)
   defaultFilter?: LanguagesFilter;
 }
+// The fields of the form, emptied
+const EMPTY_FILTER = { name: "", status: "" };
+
 export const LanguageSearchForm: FC<LanguageSearchFormProps> = ({
   onSubmit,
   isLoading,
@@ -24,7 +27,7 @@ export const LanguageSearchForm: FC<LanguageSearchFormProps> = ({
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
     watch,
   } = useForm<LanguagesFilter>({
     defaultValues: {
@@ -33,26 +36,25 @@ export const LanguageSearchForm: FC<LanguageSearchFormProps> = ({
     },
   });
 
-  const _values = watch();
+  const values = watch();
 
-  const onReset = () => {
-    reset({ name: "", status: "" });
-    onSearchReset();
-  };
-
+  // The fields are not reset after a search: a key typed meanwhile is kept
   const submit: SubmitHandler<LanguagesFilter> = useCallback(
-    (data) => {
-      onSubmit(data);
-      reset(data);
-    },
-    [onSubmit, reset],
+    (data) => onSubmit(data),
+    [onSubmit],
   );
 
   const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
-  useSearchAsTyped(isDirty, search);
+  const { searchNow, markSearched } = useSearchAsTyped(values, search);
+
+  const onReset = () => {
+    reset(EMPTY_FILTER);
+    markSearched(EMPTY_FILTER);
+    onSearchReset();
+  };
 
   return (
-    <Form onSubmit={handleSubmit(submit)}>
+    <Form onSubmit={searchNow}>
       <Row className="d-flex align-items-end mb-3">
         <Col xs={12} sm lg={4}>
           <Form.Group className="w-100" controlId="name">

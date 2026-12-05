@@ -15,7 +15,11 @@ const service = (status: HealthStatus, checkedAt?: string): MicroService =>
     health: { status, serviceName: "variamos_ms_languages", checkedAt },
   }) as MicroService;
 
-const restarting: FollowUp = { step: "restarting", since: SINCE };
+const restarting: FollowUp = {
+  step: "restarting",
+  since: SINCE,
+  actedAt: SINCE,
+};
 
 describe("followUpOutcome", () => {
   it("is running once a check made after the action says UP", () => {
@@ -46,6 +50,33 @@ describe("followUpOutcome", () => {
         SINCE + 5_000,
       ),
     ).toBe("pending");
+  });
+
+  it("waits for the time of the server before counting an UP", () => {
+    expect(
+      followUpOutcome(
+        { step: "restarting", since: SINCE },
+        service("UP", "2026-10-28T20:00:12Z"),
+        SINCE + 12_000,
+      ),
+    ).toBe("pending");
+  });
+
+  // FEA-12: a browser one minute ahead waited for a check after its own time
+  it("compares the checks with the time of the server, not of the browser", () => {
+    const browserAhead: FollowUp = {
+      step: "restarting",
+      since: SINCE + 60_000,
+      actedAt: SINCE,
+    };
+
+    expect(
+      followUpOutcome(
+        browserAhead,
+        service("UP", "2026-10-28T20:00:12Z"),
+        SINCE + 72_000,
+      ),
+    ).toBe("running");
   });
 
   it("keeps waiting while the service is down, within the time limit", () => {
@@ -85,7 +116,7 @@ describe("followUpOutcome", () => {
   });
 
   it("keeps a failure until a later check finds the service back", () => {
-    const failed: FollowUp = { step: "failed", since: SINCE };
+    const failed: FollowUp = { step: "failed", since: SINCE, actedAt: SINCE };
     const later = SINCE + 3 * FOLLOW_UP_TIMEOUT_MS;
 
     expect(

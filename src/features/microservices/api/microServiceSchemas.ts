@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText } from "@/shared/api/schemas";
+import type { ActionReceipt } from "../domain/actionFollowUp";
 import type { BackgroundTask } from "../domain/backgroundTasks";
 import type { BackupReport } from "../domain/backupStatus";
 import type { MicroServiceConfigItem } from "../domain/Entity/MicroService";
@@ -51,3 +52,15 @@ const backgroundTaskSchema: z.ZodMiniType<BackgroundTask> = z.looseObject({
 });
 
 export const backgroundTasksSchema = z.array(backgroundTaskSchema);
+
+// PUT /v1/micro-services/:id/start and /restart: when the server acted, by
+// its clock (FEA-12). A stop, and an older server, answer no data
+export const actionReceiptSchema = z.pipe(
+  z.optional(
+    z.nullable(z.looseObject({ actedAt: z.iso.datetime({ offset: true }) })),
+  ),
+  z.transform(
+    (data): ActionReceipt =>
+      data ? { actedAt: Date.parse(data.actedAt) } : undefined,
+  ),
+);

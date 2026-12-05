@@ -2,28 +2,26 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResponseModel } from "@variamosple/variamos-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { queryUsers } from "@/features/user-management/api/UserRepository";
-import type { User } from "@/features/user-management/domain/Entity/User";
-import type { UsersFilter } from "@/features/user-management/domain/Entity/UsersFilter";
+import { searchRecipientUsers } from "../../api/NotificationsAdminRepository";
+import type { RecipientUser } from "../../domain/Recipient";
 import { UserRecipientPicker } from "./index";
 
-vi.mock("@/features/user-management/api/UserRepository", () => ({
-  queryUsers: vi.fn(),
+vi.mock("../../api/NotificationsAdminRepository", () => ({
+  searchRecipientUsers: vi.fn(),
+  RECIPIENT_SEARCH_MAX: 100,
+  RECIPIENT_USERS_PAGE_SIZE: 20,
 }));
 
-const user = (id: string, name: string, extra: Partial<User> = {}): User => ({
+// As the admin gives it: an active account, its address masked (FEA-11)
+const user = (id: string, name: string): RecipientUser => ({
   id,
   user: id,
   name,
-  email: `${id}@example.com`,
-  isEnabled: true,
-  isDeleted: false,
-  createdAt: new Date(),
-  ...extra,
+  email: `${id.slice(0, 2)}•••@example.com`,
 });
 
-const answer = (users: User[]) => {
-  const response = new ResponseModel<User[]>("queryUsers");
+const answer = (users: RecipientUser[]) => {
+  const response = new ResponseModel<RecipientUser[]>("searchRecipients");
   response.data = users;
   return response;
 };
@@ -37,10 +35,10 @@ describe("UserRecipientPicker", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(queryUsers).mockResolvedValue(answer([alice, bob]));
+    vi.mocked(searchRecipientUsers).mockResolvedValue(answer([alice, bob]));
   });
 
-  const renderPicker = (selected: User[] = []) =>
+  const renderPicker = (selected: RecipientUser[] = []) =>
     render(
       <>
         <UserRecipientPicker
@@ -54,10 +52,8 @@ describe("UserRecipientPicker", () => {
 
   it("searches the accounts on the server with the typed text (UX-03)", async () => {
     // The 250th account is not in any first page: only the search finds it
-    vi.mocked(queryUsers).mockImplementation(async (filter: UsersFilter) =>
-      answer(
-        filter.search === "user250" ? [user("user250", "Account 250")] : [],
-      ),
+    vi.mocked(searchRecipientUsers).mockImplementation(async (search) =>
+      answer(search === "user250" ? [user("user250", "Account 250")] : []),
     );
     renderPicker();
 
@@ -66,20 +62,10 @@ describe("UserRecipientPicker", () => {
     expect(
       await screen.findByRole("option", { name: /Account 250/ }),
     ).toBeInTheDocument();
-    expect(vi.mocked(queryUsers)).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: "user250" }),
-    );
+    expect(vi.mocked(searchRecipientUsers)).toHaveBeenLastCalledWith("user250");
   });
 
-  it("does not offer disabled, deleted or already chosen accounts", async () => {
-    vi.mocked(queryUsers).mockResolvedValue(
-      answer([
-        alice,
-        bob,
-        user("carol", "Carol Off", { isEnabled: false }),
-        user("dave", "Dave Gone", { isDeleted: true }),
-      ]),
-    );
+  it("does not offer the accounts already chosen", async () => {
     renderPicker([bob]);
 
     await userEvent.click(screen.getByRole("combobox"));
@@ -144,24 +130,24 @@ describe("UserRecipientPicker", () => {
   });
 
   it("shows a failed search and searches again on Retry", async () => {
-    vi.mocked(queryUsers).mockResolvedValueOnce(
-      new ResponseModel<User[]>("queryUsers").withError(
-        403,
-        "You are not allowed to list the users.",
+    vi.mocked(searchRecipientUsers).mockResolvedValueOnce(
+      new ResponseModel<RecipientUser[]>("searchRecipients").withError(
+        429,
+        "Too many requests, please try again later.",
       ),
     );
     renderPicker();
     await userEvent.click(screen.getByRole("combobox"));
 
     expect(
-      await screen.findByText("You are not allowed to list the users."),
+      await screen.findByText("Too many requests, please try again later."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(
       await screen.findByRole("option", { name: /Alice Smith/ }),
     ).toBeInTheDocument();
-    expect(vi.mocked(queryUsers)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(searchRecipientUsers)).toHaveBeenCalledTimes(2);
   });
 
   it("removes a chosen account from its badge", async () => {
@@ -175,7 +161,7 @@ describe("UserRecipientPicker", () => {
   });
 
   it("asks for a narrower search when a full page comes back", async () => {
-    vi.mocked(queryUsers).mockResolvedValue(
+    vi.mocked(searchRecipientUsers).mockResolvedValue(
       answer(
         Array.from({ length: 20 }, (_, index) =>
           user(`u${index}`, `User ${index}`),
@@ -189,5 +175,16 @@ describe("UserRecipientPicker", () => {
       expect(screen.getAllByRole("option")).toHaveLength(20);
     });
     expect(screen.getByText(/First 20 results/)).toBeInTheDocument();
+  });
+
+  it("shows the masked address beside the name, to tell namesakes apart", async () => {
+    renderPicker();
+    await userEvent.click(screen.getByRole("combobox"));
+
+    expect(
+      await screen.findByRole("option", {
+        name: "Alice Smith (al•••@example.com)",
+      }),
+    ).toBeInTheDocument();
   });
 });

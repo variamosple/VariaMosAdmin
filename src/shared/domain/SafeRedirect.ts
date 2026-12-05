@@ -1,9 +1,9 @@
 /**
  * The address to go to (after sign-in, or asked by another page), or
- * undefined when it is not a web address. The API accepts any address
- * whose origin reads "null", which includes javascript: and data: ones:
- * assigned to the location, a javascript: address runs its script on this
- * site.
+ * undefined when it is not a web address. The admin API keeps only web
+ * addresses of allowed sites (isAllowedRedirect); this check stays for any
+ * other source: assigned to the location, a javascript: address runs its
+ * script on this site (FRS-19).
  */
 export const safeRedirectOf = (url: string | null | undefined) => {
   if (!url) return undefined;

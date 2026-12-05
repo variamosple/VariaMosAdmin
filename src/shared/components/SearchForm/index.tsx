@@ -29,32 +29,31 @@ export const SearchForm: FC<SearchFormProps> = ({
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
     watch,
   } = useForm<SearchFormFields>({
     defaultValues: { search: defaultSearch },
   });
 
-  const _values = watch();
+  const values = watch();
+
+  // The field is not reset after a search: a key typed meanwhile is kept
+  const submit: SubmitHandler<SearchFormFields> = useCallback(
+    (data) => onSubmit(data.search),
+    [onSubmit],
+  );
+
+  const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
+  const { searchNow, markSearched } = useSearchAsTyped(values, search);
 
   const onReset = () => {
     onSearchReset();
     reset({ search: "" });
+    markSearched({ search: "" });
   };
 
-  const submit: SubmitHandler<SearchFormFields> = useCallback(
-    (data) => {
-      reset(data);
-      onSubmit(data.search);
-    },
-    [onSubmit, reset],
-  );
-
-  const search = useMemo(() => handleSubmit(submit), [handleSubmit, submit]);
-  useSearchAsTyped(isDirty, search);
-
   return (
-    <Form onSubmit={handleSubmit(submit)}>
+    <Form onSubmit={searchNow}>
       <Row className="mb-3">
         <Col xs={12} sm lg={6}>
           <Form.Group className="w-100" controlId="search">

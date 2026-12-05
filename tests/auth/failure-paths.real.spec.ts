@@ -104,6 +104,13 @@ test.describe("Admin - Sign-in and access failures", () => {
       page.getByText("You are not authorized to access this page."),
     ).toBeVisible();
 
+    // The refused page was replaced in the history (components 0.16):
+    // "Back" leaves it instead of coming back to it and to the 403 again
+    await page.goBack();
+    await expect(page).toHaveURL("about:blank");
+    await page.goForward();
+    await expect(page).toHaveURL(/#\/403/);
+
     // The server refuses it too, whatever the interface shows
     const users = await page.context().request.get(`${ADMIN_API}/v1/users`);
     expect(users.status()).toBe(403);

@@ -1,3 +1,4 @@
 # https://www.robotstxt.org/robotstxt.html
+# An administration interface: nothing to index (FRS-19)
 User-agent: *
-Disallow:
+Disallow: /

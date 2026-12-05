@@ -50,8 +50,8 @@ vi.mock("@variamosple/variamos-components", async () => {
       ),
     },
     getBasePath: () => "/vms",
-    // As the library tests it: any "scheme://host" (FRS-23)
-    isAbsoluteUrl: (url: string) => /^[a-z]+:\/\/[^/]+/i.test(url),
+    // As the library since 0.16: a web address with a host (FRS-23)
+    isAbsoluteUrl: (url: string) => /^https?:\/\/[^/]+/i.test(url),
   };
 });
 
@@ -89,6 +89,21 @@ const NavigateTo = ({ url }: { url: string }) => {
   return (
     <button type="button" onClick={() => ctx?.navigate(url, {})}>
       Go
+    </button>
+  );
+};
+
+// What ProtectedRoute of the library does on a refused page
+const ReplaceTo = () => {
+  const ctx = useContext(
+    RouterContext as React.Context<RouterContextProps | null>,
+  );
+  return (
+    <button
+      type="button"
+      onClick={() => ctx?.navigate("/403", { replace: true })}
+    >
+      Refuse
     </button>
   );
 };
@@ -151,6 +166,20 @@ describe("RouterContext & RouterContextProvider", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/home", { target: "_blank" });
   });
 
+  // ProtectedRoute of the library asks { replace: true } since 0.16: "Back"
+  // from the refused page must not come back to it
+  it("gives replace to the router", async () => {
+    const user = userEvent.setup();
+    render(
+      <RouterContextProvider>
+        <ReplaceTo />
+      </RouterContextProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Refuse" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/403", { replace: true });
+  });
+
   it("opens absolute URL in new window/tab if not in same origin", async () => {
     const user = userEvent.setup();
     render(
@@ -202,9 +231,10 @@ describe("RouterContext & RouterContextProvider", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  // FRS-23: these pass isAbsoluteUrl, and javascript:// runs its script
+  // FRS-23: javascript:// runs its script; none of these is a route either
   it.each([
     "javascript://x%0aalert(1)",
+    "javascript:alert(1)",
     "JavaScript://x%0aalert(1)",
     "data://text/html,x",
     "vbscript://x",

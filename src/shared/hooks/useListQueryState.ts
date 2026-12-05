@@ -123,11 +123,23 @@ export const useListQueryState = <Filter extends PagedModel>(
     void loadData(restored);
   }, [restored, loadData]);
 
+  // The first write after the address was restored only normalizes it (a
+  // page=1, page=0 or page=abc written by hand): it replaces the entry, so
+  // that Back does not come back to it and go forward again at once
+  // (FRS-19). Read through a ref: a write when the address is restored, with
+  // the filter not yet loaded, would put the old filter back.
+  const restoreKeyRef = useRef(restoreKey);
+  restoreKeyRef.current = restoreKey;
+  const writtenForRef = useRef<number | null>(null);
+
   useEffect(() => {
     // currentPage is the trigger of a page change: the library changes the
     // page inside the same filter object
     void currentPage;
-    if (filter) write(paramsOf(filter));
+    if (!filter) return;
+    const normalizes = writtenForRef.current !== restoreKeyRef.current;
+    writtenForRef.current = restoreKeyRef.current;
+    write(paramsOf(filter), normalizes ? "replace" : undefined);
   }, [filter, currentPage, write]);
 
   return { restoredFilter: restored, restoreKey };

@@ -1,52 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 export type SocketFunction = () => WebSocket;
 
-export const useSocket = (
-  socketFunction: SocketFunction,
-  connectOnMount = false,
-) => {
-  const [socket, setSocket] = useState<WebSocket | null>(null);
+// Closes a socket that no one listens to any more: its late messages, close
+// or error must not reach the view that opened a newer one
+const release = (socket: WebSocket) => {
+  socket.onopen = null;
+  socket.onmessage = null;
+  socket.onclose = null;
+  socket.onerror = null;
+  socket.close();
+};
+
+/**
+ * One socket at a time: `connect` closes the previous one before opening
+ * another, `disconnect` closes it, and so does unmounting (FRS-16).
+ */
+export const useSocket = (socketFunction: SocketFunction) => {
   const socketRef = useRef<WebSocket | null>(null);
 
-  const connect = useCallback(() => {
-    let socketConnection: WebSocket | undefined;
-    try {
-      socketConnection = socketFunction();
-      socketRef.current = socketConnection;
-      setSocket(socketConnection);
-    } catch (e) {
-      console.error(e);
-    }
-
-    return socketConnection;
-  }, [socketFunction]);
-
-  useEffect(() => {
-    if (!connectOnMount) {
-      return;
-    }
-
-    connect();
-
-    return () => {
-      if (socketRef.current) {
-        socketRef.current.close();
-        socketRef.current = null;
-      }
-      setSocket(null);
-    };
-  }, [connect, connectOnMount]);
-
-  useEffect(() => {
-    return () => {
-      if (socketRef.current) {
-        socketRef.current.close();
-        socketRef.current = null;
-      }
-      setSocket(null);
-    };
+  const disconnect = useCallback(() => {
+    const socket = socketRef.current;
+    socketRef.current = null;
+    if (socket) release(socket);
   }, []);
 
-  return { socket, connect };
+  const connect = useCallback((): WebSocket | undefined => {
+    disconnect();
+    try {
+      const socket = socketFunction();
+      socketRef.current = socket;
+      return socket;
+    } catch (e) {
+      console.error(e);
+      return undefined;
+    }
+  }, [socketFunction, disconnect]);
+
+  useEffect(() => disconnect, [disconnect]);
+
+  return { connect, disconnect };
 };

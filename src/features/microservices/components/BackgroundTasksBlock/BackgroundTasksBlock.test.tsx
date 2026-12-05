@@ -55,20 +55,44 @@ describe("BackgroundTasksBlock (ADM-N34)", () => {
     expect(items[0]).toHaveClass("text-danger");
   });
 
-  it("shows nothing when the tasks cannot be read", async () => {
-    let called = false;
+  it("says when the tasks cannot be read", async () => {
     server.use(
-      http.get("*/v1/background-tasks", () => {
-        called = true;
-        return HttpResponse.json({ message: "Forbidden" }, { status: 403 });
-      }),
+      http.get("*/v1/background-tasks", () =>
+        HttpResponse.json({ message: "Unavailable" }, { status: 503 }),
+      ),
     );
-    const { container } = render(
-      <BackgroundTasksBlock refreshedAt={new Date()} />,
+    render(<BackgroundTasksBlock refreshedAt={new Date()} />);
+
+    expect(
+      await screen.findByText("The background tasks cannot be read."),
+    ).toBeInTheDocument();
+  });
+
+  // FEA-15: a failing task vanished when the next reading failed
+  it("keeps the last runs, said as not read again, when a reading fails", async () => {
+    let fails = false;
+    server.use(
+      http.get("*/v1/background-tasks", () =>
+        fails
+          ? HttpResponse.json({ message: "Unavailable" }, { status: 503 })
+          : HttpResponse.json({ data: [task("Bugs sync", 3)], totalCount: 1 }),
+      ),
+    );
+    const readAt = new Date("2026-11-22T15:00:00Z");
+    const { rerender } = render(<BackgroundTasksBlock refreshedAt={readAt} />);
+    await screen.findByRole("alert");
+
+    fails = true;
+    rerender(
+      <BackgroundTasksBlock refreshedAt={new Date("2026-11-22T15:00:30Z")} />,
     );
 
-    await waitFor(() => expect(called).toBe(true));
-    expect(container).toBeEmptyDOMElement();
+    expect(
+      await screen.findByText(
+        `State not read again since ${readAt.toLocaleTimeString()}: the last reading failed.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Bugs sync: failing");
   });
 
   it("loads the tasks again with the list", async () => {
