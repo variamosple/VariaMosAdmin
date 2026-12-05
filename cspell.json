@@ -37,6 +37,7 @@
     "buildx",
     "ACRUSERNAME",
     "ACRUSERPASSWORD",
+    "DOKCERHUB",
     "sonarqube",
     "trufflesecurity",
     "knip",
