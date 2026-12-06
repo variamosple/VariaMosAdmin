@@ -149,7 +149,7 @@ services:
       - DATABASE_USERNAME=variamos_admin
       - DATABASE_PASSWORD=variamos_db_password
       - DATABASE_NAME=VariamosDB
-      - DATABASE_SCHEMA=variamos
+      - DATABASE_SCHEMA=variamos_notifications
       - DATABASE_SSL=false
       - NOTIFICATION_INTERNAL_TOKEN=dev-secret-token-12345678
     labels:
