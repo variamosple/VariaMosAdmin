@@ -22,10 +22,17 @@ const apiTarget = (path: string) => {
 const CODES = Array.from({ length: 10 }, (_, i) => `aaaa${i}-bbbbb`);
 
 /** A server that turns the factor on and off, as the admin does. */
-function mfaServer(initial: { available?: boolean; enabled?: boolean } = {}) {
+function mfaServer(
+  initial: {
+    available?: boolean;
+    enabled?: boolean;
+    proof?: "password" | "email";
+  } = {},
+) {
   const state = {
     available: initial.available ?? true,
     enabled: initial.enabled ?? false,
+    ...(initial.proof ? { proof: initial.proof } : {}),
   };
   const bodies: Record<string, string>[] = [];
   server.use(
@@ -40,7 +47,7 @@ function mfaServer(initial: { available?: boolean; enabled?: boolean } = {}) {
     http.post(apiTarget("/auth/mfa/enrollment"), async ({ request }) => {
       const body = (await request.json()) as Record<string, string>;
       bodies.push(body);
-      if (body.password !== "Right-pass-1") {
+      if (body.password !== "Right-pass-1" && body.emailCode !== "12345678") {
         return HttpResponse.json(
           { errorCode: "INVALID_INPUT", message: "The password is incorrect." },
           { status: 400 },
@@ -61,6 +68,12 @@ function mfaServer(initial: { available?: boolean; enabled?: boolean } = {}) {
         return HttpResponse.json({ data: { recoveryCodes: CODES } });
       },
     ),
+    http.post(apiTarget("/auth/mfa/email-code"), async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, string>);
+      return HttpResponse.json({
+        data: { sentTo: "a***@example.test", validForSeconds: 600 },
+      });
+    }),
     http.post(apiTarget("/auth/mfa/disable"), async ({ request }) => {
       bodies.push((await request.json()) as Record<string, string>);
       state.enabled = false;
@@ -197,6 +210,104 @@ describe("TwoFactorCard", () => {
 
     await waitFor(() => expect(screen.getByText("Off")).toBeInTheDocument());
     expect(bodies).toEqual([{ password: "Right-pass-1", code: "aaaa3-bbbbb" }]);
+  });
+
+  describe("an account without a password (AUTH-06)", () => {
+    it("turns the factor on with a code mailed to it", async () => {
+      const user = userEvent.setup();
+      const { bodies } = mfaServer({ proof: "email" });
+      render(<TwoFactorCard />);
+
+      expect(await screen.findByText(/after Google/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Turn on" }));
+      expect(screen.queryByLabelText("Confirm your password")).toBeNull();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: /Email me a code/ }));
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "We sent a code to a***@example.test. It works for 10 minutes.",
+      );
+      await user.type(screen.getByLabelText("Code from the email"), "12345678");
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+
+      expect(
+        await screen.findByTitle("QR code of the authenticator app"),
+      ).toBeInTheDocument();
+      expect(bodies).toEqual([
+        { purpose: "enrollment" },
+        { emailCode: "12345678" },
+      ]);
+    });
+
+    it("turns the factor off with a mailed code and a code from the app", async () => {
+      const user = userEvent.setup();
+      const { bodies } = mfaServer({ enabled: true, proof: "email" });
+      render(<TwoFactorCard />);
+
+      await user.click(await screen.findByRole("button", { name: "Turn off" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(screen.queryByLabelText("Password")).toBeNull();
+      await user.click(dialog.getByRole("button", { name: /Email me a code/ }));
+      await user.type(
+        await screen.findByLabelText("Code from the email"),
+        " 12345678 ",
+      );
+      await user.type(
+        screen.getByLabelText("Code from the app, or a recovery code"),
+        "123456",
+      );
+      await user.click(dialog.getByRole("button", { name: "Turn off" }));
+
+      await waitFor(() => expect(screen.getByText("Off")).toBeInTheDocument());
+      expect(bodies).toEqual([
+        { purpose: "disable" },
+        { emailCode: "12345678", code: "123456" },
+      ]);
+    });
+
+    it("shows why the code could not be sent", async () => {
+      const user = userEvent.setup();
+      mfaServer({ proof: "email" });
+      server.use(
+        http.post(apiTarget("/auth/mfa/email-code"), () =>
+          HttpResponse.json(
+            {
+              errorCode: "TOO_MANY_REQUESTS",
+              message: "Too many attempts. Please try again later.",
+            },
+            { status: 429 },
+          ),
+        ),
+      );
+      render(<TwoFactorCard />);
+
+      await user.click(await screen.findByRole("button", { name: "Turn on" }));
+      await user.click(screen.getByRole("button", { name: /Email me a code/ }));
+
+      expect(
+        await screen.findByText("Too many attempts. Please try again later."),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText("Code from the email")).toBeNull();
+    });
+
+    it("asks another code once one was sent", async () => {
+      const user = userEvent.setup();
+      const { bodies } = mfaServer({ proof: "email" });
+      render(<TwoFactorCard />);
+
+      await user.click(await screen.findByRole("button", { name: "Turn on" }));
+      await user.click(screen.getByRole("button", { name: /Email me a code/ }));
+      await user.click(
+        await screen.findByRole("button", { name: "Send another code" }),
+      );
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { purpose: "enrollment" },
+          { purpose: "enrollment" },
+        ]),
+      );
+    });
   });
 
   it("says when the server cannot offer it yet", async () => {

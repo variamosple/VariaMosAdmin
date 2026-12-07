@@ -6,13 +6,17 @@ import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import type {
+  MfaEmailCodePurpose,
+  MfaEmailCodeSent,
   MfaEnrollment,
+  MfaProof,
   MfaRecoveryCodes,
   MfaStatus,
   PendingSignIn,
 } from "../domain/Mfa";
 import { signedInSchema } from "./authSchemas";
 import {
+  mfaEmailCodeSentSchema,
   mfaEnrollmentSchema,
   mfaStatusSchema,
   pendingSignInSchema,
@@ -29,11 +33,27 @@ export const getMfaStatus = (): Promise<ResponseModel<MfaStatus>> => {
     .catch((error) => toErrorResponse(error, failure));
 };
 
+/**
+ * Mails the code an account without a password gives for this step
+ * (AUTH-06).
+ */
+export const sendMfaEmailCode = (
+  purpose: MfaEmailCodePurpose,
+): Promise<ResponseModel<MfaEmailCodeSent>> => {
+  const failure = "Could not send the code by email.";
+  return ADMIN_CLIENT.post("/auth/mfa/email-code", { purpose })
+    .then((response) =>
+      parseResponse(mfaEmailCodeSentSchema, response.data, failure),
+    )
+    .catch((error) => toErrorResponse(error, failure));
+};
+
+/** The password, or the mailed code for an account without one. */
 export const startMfaEnrollment = (
-  password: string,
+  proof: MfaProof,
 ): Promise<ResponseModel<MfaEnrollment>> => {
   const failure = "Could not start the two-factor authentication.";
-  return ADMIN_CLIENT.post("/auth/mfa/enrollment", { password })
+  return ADMIN_CLIENT.post("/auth/mfa/enrollment", proof)
     .then((response) =>
       parseResponse(mfaEnrollmentSchema, response.data, failure),
     )
@@ -52,11 +72,11 @@ export const confirmMfaEnrollment = (
 };
 
 export const disableMfa = (
-  password: string,
+  proof: MfaProof,
   code: string,
 ): Promise<ResponseModel<void>> => {
   const failure = "Could not turn off the two-factor authentication.";
-  return ADMIN_CLIENT.post("/auth/mfa/disable", { password, code })
+  return ADMIN_CLIENT.post("/auth/mfa/disable", { ...proof, code })
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
