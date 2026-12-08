@@ -115,6 +115,8 @@ jobs:
         with:
           repository: variamosple/variamos_ms_notifications
           path: variamos_ms_notifications
+          # Draft only (EV-153 batch 3): the e2e against the branch, never merged
+          ref: fix/image-health-mandatory-ev153-batch3
 
       - name: Checkout semantic_translator
         uses: actions/checkout@v7
