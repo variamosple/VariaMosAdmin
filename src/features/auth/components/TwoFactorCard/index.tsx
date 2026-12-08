@@ -31,7 +31,13 @@ import {
   getMfaStatus,
   startMfaEnrollment,
 } from "../../api/MfaRepository";
-import type { MfaEnrollment, MfaStatus } from "../../domain/Mfa";
+import type {
+  MfaEnrollment,
+  MfaProof,
+  MfaProofKind,
+  MfaStatus,
+} from "../../domain/Mfa";
+import { EmailCodeProof, useEmailCode } from "./EmailCodeProof";
 
 /** Refused to a guest or without my-account rights: nothing to show. */
 const isRefused = (errorCode?: number | string | null) =>
@@ -49,8 +55,11 @@ const statusText = (status: MfaStatus | null, load: Load) => {
   if (!status.available) {
     return "Two-factor authentication is not available yet.";
   }
-  return status.enabled
-    ? `A code from your authenticator app is asked at sign-in. ${status.recoveryCodesRemaining} recovery code(s) left.`
+  if (status.enabled) {
+    return `A code from your authenticator app is asked at sign-in. ${status.recoveryCodesRemaining} recovery code(s) left.`;
+  }
+  return status.proof === "email"
+    ? "Ask for a code from an authenticator app at sign-in, after Google."
     : "Ask for a code from an authenticator app at sign-in, on top of your password.";
 };
 
@@ -120,19 +129,27 @@ const useMfaStatus = () => {
 };
 
 // The dialog: its step, what is typed, and the request under way
-const useMfaSteps = (refresh: () => void) => {
+const useMfaSteps = (refresh: () => void, proofKind: MfaProofKind) => {
   const [step, setStep] = useState<Step>({ name: "closed" });
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
+  const emailCode = useEmailCode(setError);
 
   const open = (next: Step) => {
     setPassword("");
     setCode("");
+    emailCode.reset();
     setError(undefined);
     setStep(next);
   };
+
+  // The password, or the mailed code: the admin says which (AUTH-06)
+  const proof = (): MfaProof =>
+    proofKind === "email"
+      ? { emailCode: emailCode.emailCode.trim() }
+      : { password };
 
   const close = () => {
     open({ name: "closed" });
@@ -158,7 +175,7 @@ const useMfaSteps = (refresh: () => void) => {
 
   const onStart = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    run(startMfaEnrollment(password), (enrollment) => {
+    run(startMfaEnrollment(proof()), (enrollment) => {
       if (enrollment) open({ name: "scan", enrollment });
     });
   };
@@ -172,12 +189,14 @@ const useMfaSteps = (refresh: () => void) => {
 
   const onDisable = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    run(disableMfa(password, code.trim()), () => close());
+    run(disableMfa(proof(), code.trim()), () => close());
   };
 
   const fields = { password, setPassword, code, setCode };
   return {
     step,
+    proofKind,
+    emailCode,
     fields,
     error,
     isBusy,
@@ -289,16 +308,20 @@ interface StepProps {
 
 const PasswordStep: FC<StepProps> = ({ formId, steps }) => (
   <Form id={formId} onSubmit={steps.onStart}>
-    <Form.Group controlId="mfa-password">
-      <Form.Label>Confirm your password</Form.Label>
-      <Form.Control
-        type="password"
-        autoComplete="current-password"
-        value={steps.fields.password}
-        onChange={(e) => steps.fields.setPassword(e.target.value)}
-        required
-      />
-    </Form.Group>
+    {steps.proofKind === "email" ? (
+      <EmailCodeProof emailCode={steps.emailCode} purpose="enrollment" />
+    ) : (
+      <Form.Group controlId="mfa-password">
+        <Form.Label>Confirm your password</Form.Label>
+        <Form.Control
+          type="password"
+          autoComplete="current-password"
+          value={steps.fields.password}
+          onChange={(e) => steps.fields.setPassword(e.target.value)}
+          required
+        />
+      </Form.Group>
+    )}
   </Form>
 );
 
@@ -364,16 +387,22 @@ const CodesStep: FC<{ recoveryCodes: string[] }> = ({ recoveryCodes }) => (
 
 const DisableStep: FC<StepProps> = ({ formId, steps }) => (
   <Form id={formId} onSubmit={steps.onDisable}>
-    <Form.Group controlId="mfa-disable-password" className="mb-2">
-      <Form.Label>Password</Form.Label>
-      <Form.Control
-        type="password"
-        autoComplete="current-password"
-        value={steps.fields.password}
-        onChange={(e) => steps.fields.setPassword(e.target.value)}
-        required
-      />
-    </Form.Group>
+    {steps.proofKind === "email" ? (
+      <div className="mb-3">
+        <EmailCodeProof emailCode={steps.emailCode} purpose="disable" />
+      </div>
+    ) : (
+      <Form.Group controlId="mfa-disable-password" className="mb-2">
+        <Form.Label>Password</Form.Label>
+        <Form.Control
+          type="password"
+          autoComplete="current-password"
+          value={steps.fields.password}
+          onChange={(e) => steps.fields.setPassword(e.target.value)}
+          required
+        />
+      </Form.Group>
+    )}
     <Form.Group controlId="mfa-disable-code">
       <Form.Label>Code from the app, or a recovery code</Form.Label>
       <Form.Control
@@ -410,12 +439,17 @@ const StepButton: FC<StepProps> = ({ formId, steps }) => {
   if (step.name === "codes") {
     return <Button onClick={steps.close}>I have saved them</Button>;
   }
+  // An account without a password asks for its mailed code first
+  const waitsForEmailCode =
+    steps.proofKind === "email" &&
+    !steps.emailCode.sent &&
+    (step.name === "password" || step.name === "disable");
   return (
     <Button
       type="submit"
       form={formId}
       variant={step.name === "disable" ? "danger" : "primary"}
-      disabled={isBusy}
+      disabled={isBusy || waitsForEmailCode}
     >
       {isBusy ? (
         <Spinner animation="border" size="sm" />
@@ -429,7 +463,8 @@ const StepButton: FC<StepProps> = ({ formId, steps }) => {
 /**
  * Two-factor authentication of one's own account (SPC-2026-10-17-001):
  * turn it on with an authenticator app, keep the recovery codes, turn it
- * off with the password and a code.
+ * off with the password and a code. An account without a password gives a
+ * code mailed to it in place of the password (AUTH-06).
  */
 export const TwoFactorCard: FC<{ readOnly?: boolean }> = ({
   readOnly = false,
@@ -437,7 +472,7 @@ export const TwoFactorCard: FC<{ readOnly?: boolean }> = ({
   const titleId = useId();
   const stepFormId = useId();
   const mfa = useMfaStatus();
-  const steps = useMfaSteps(mfa.refresh);
+  const steps = useMfaSteps(mfa.refresh, mfa.status?.proof ?? "password");
   const { step } = steps;
   // A typed password or code is dropped only once confirmed (UX-08); the
   // recovery codes step closes by its own button only
@@ -447,7 +482,11 @@ export const TwoFactorCard: FC<{ readOnly?: boolean }> = ({
       step.name !== "codes" &&
       isUnsavedInput(
         {},
-        { password: steps.fields.password, code: steps.fields.code },
+        {
+          password: steps.fields.password,
+          code: steps.fields.code,
+          emailCode: steps.emailCode.emailCode,
+        },
       ),
     onClose: steps.close,
   });

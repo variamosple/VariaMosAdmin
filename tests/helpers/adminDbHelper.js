@@ -363,6 +363,20 @@ module.exports = {
     }
   },
 
+  /** Leaves the account without a password, as a Google account (AUTH-06). */
+  async removePassword(email) {
+    const client = getDbClient();
+    await client.connect();
+    try {
+      await client.query(
+        'UPDATE "variamos"."user" SET "password" = NULL WHERE "email" = $1',
+        [email],
+      );
+    } finally {
+      await client.end();
+    }
+  },
+
   async cleanTestRoles(suffix = "") {
     const client = getDbClient();
     await client.connect();

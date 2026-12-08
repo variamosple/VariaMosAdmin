@@ -7,6 +7,18 @@ import { totp } from "../helpers/totp";
 /** The home page, at the address the server gives (with or without hash). */
 const HOME = /^http:\/\/localhost:3000\/variamos_admin\/(#\/?)?$/;
 
+// A fresh page each time: the session library keeps the previous session
+// in memory until the page is loaded again
+const signInWith = async (page: Page, email: string, password: string) => {
+  await page.context().clearCookies();
+  await page.goto("http://localhost:3000/variamos_admin/#/login");
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('button[type="submit"]').click();
+};
+
 test.describe("Two-factor authentication - Real E2E", () => {
   test.describe.configure({ mode: "serial" });
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -17,17 +29,7 @@ test.describe("Two-factor authentication - Real E2E", () => {
     await dbHelper.seedTestUsers(suffix);
   });
 
-  // A fresh page each time: the session library keeps the previous
-  // session in memory until the page is loaded again
-  const signIn = async (page: Page) => {
-    await page.context().clearCookies();
-    await page.goto("http://localhost:3000/variamos_admin/#/login");
-    await page.evaluate(() => window.localStorage.clear());
-    await page.reload();
-    await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill(password);
-    await page.locator('button[type="submit"]').click();
-  };
+  const signIn = (page: Page) => signInWith(page, email, password);
 
   test("turns the factor on, then asks for the code at sign-in", async ({
     page,
@@ -196,5 +198,46 @@ test.describe("Two-factor authentication - Real E2E", () => {
     );
     await signInAgain();
     await expect(page.getByLabel("Authentication code")).toBeVisible();
+  });
+});
+
+// An account without a password, as a Google account (AUTH-06): its own
+// account, since the one above keeps its password and its second factor
+test.describe("Two-factor authentication without a password - Real E2E", () => {
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const email = `admin-${suffix}@variamos-test.com`;
+  const password = "Password123!";
+
+  test.beforeAll(async () => {
+    await dbHelper.seedTestUsers(suffix);
+  });
+
+  test.afterAll(async () => {
+    await dbHelper.cleanTestUsers(suffix);
+  });
+
+  const signIn = (page: Page) => signInWith(page, email, password);
+  // The mail is only logged by the test admin: the code itself is not read
+  test("mails a code to an account without a password (AUTH-06)", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await expect(page).toHaveURL("http://localhost:3000/variamos_admin/#/");
+    await dbHelper.removePassword(email);
+
+    await page.goto("http://localhost:3000/variamos_admin/#/my-account");
+    await expect(page.getByText(/after Google/)).toBeVisible();
+    await page.getByRole("button", { name: "Turn on" }).click();
+    await expect(page.getByLabel("Confirm your password")).toHaveCount(0);
+    await page.getByRole("button", { name: /Email me a code/ }).click();
+    await expect(page.getByRole("dialog").getByRole("status")).toHaveText(
+      /We sent a code to a\*\*\*@variamos-test\.com\. It works for 10 minutes\./,
+    );
+
+    await page.getByLabel("Code from the email").fill("00000000");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByText("The email code is incorrect or expired."),
+    ).toBeVisible();
   });
 });
