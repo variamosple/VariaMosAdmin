@@ -7,8 +7,11 @@
 # application reads only VITE_* names; the values still come from the
 # REACT_APP_* variables of the organization, shared with other front ends.
 #
-# The shared workflow is named by its commit (tag v2.1), not by a tag that can
-# move, and gets only the secrets it reads (FRS-21). The deploy key,
+# The shared workflow is named by its commit (tag v2.2), not by a tag that can
+# move, and gets only the secrets it reads (FRS-21). It reads the digest of
+# the image it pushed and sends it to bin/deploy of variamos_server, which
+# deploys that very image, not what :main names by then (EV-140); deploy.log
+# on the server keeps the digest. The deploy key,
 # VARIAMOS_AWS_PEM, exists only in the "production" environment of this
 # repository: it is passed by name too, and the job of the shared workflow,
 # which sets that environment, gets its value. Not passed, it is an empty
@@ -25,7 +28,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: variamosple/.github/.github/workflows/deploy.yml@31ee4b8e5e9eed420d1659e72e1f02cf030a4220 # v2.1
+    uses: variamosple/.github/.github/workflows/deploy.yml@59d859bc99c59bdfa4282e9940cdcc8a526a598c # v2.2
     with:
       image: variamosadmin
       service: variamosadminaws
