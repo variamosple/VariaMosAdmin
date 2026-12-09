@@ -114,6 +114,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: variamosple/variamos_ms_notifications
+          ref: feat/refuse-start-marked-database
           path: variamos_ms_notifications
 
       - name: Checkout semantic_translator
