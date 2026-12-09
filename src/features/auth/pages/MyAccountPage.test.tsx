@@ -408,4 +408,40 @@ describe("MyAccountPage Component", () => {
     );
     expect(reads).toBe(0);
   });
+
+  // EV-163: only a session that may change its account may end them all
+  it("offers to sign out everywhere with my-account::update", async () => {
+    render(<MyAccountPage />);
+    expect(
+      await screen.findByRole("button", { name: "Sign out everywhere" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides sign out everywhere from a session that may not update", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "1", permissions: ["my-account::query"] },
+    } as never);
+    render(<MyAccountPage />);
+
+    await screen.findByText("John Doe");
+    expect(
+      screen.queryByRole("button", { name: "Sign out everywhere" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides sign out everywhere from a guest", () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "guest", permissions: [] },
+    } as never);
+    // The page then only says it may not read an account, with links
+    render(
+      <MemoryRouter>
+        <MyAccountPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Sign out everywhere" }),
+    ).not.toBeInTheDocument();
+  });
 });

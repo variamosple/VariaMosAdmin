@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSession } from "@variamosple/variamos-components";
@@ -9,6 +9,11 @@ import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { pageLoader } from "@/shared/infrastructure/PageLoader";
 import { server } from "@/shared/tests/mocks/server";
 import { requestSignInMfa } from "../../api/MfaRepository";
+import {
+  dismissSessionEnd,
+  noteSessionAnswer,
+  sessionEndReason,
+} from "../../domain/SessionEnd";
 import { LoginPage } from "./index";
 
 const apiTarget = (path: string) => {
@@ -333,6 +338,85 @@ describe("LoginPage Page Component", () => {
     expect(
       screen.getByText("Your session has ended. Please sign in again."),
     ).toBeInTheDocument();
+  });
+
+  // EV-163: why the admin ended the session, from data.reason
+  describe("the end of a session", () => {
+    // The page may still be shown: the change is applied as React expects
+    afterEach(() => act(() => dismissSessionEnd()));
+
+    it.each([
+      ["session-expired", /Your session has expired/],
+      ["session-too-old", /a session lasts at most 7 days/],
+      ["session-ended", /Your session was ended: your password was changed/],
+    ] as const)("says why for %s", (reason, message) => {
+      noteSessionAnswer(reason);
+      renderLoginPage();
+      expect(screen.getByText(message)).toBeInTheDocument();
+    });
+
+    it("shows nothing when the admin gave no reason", () => {
+      renderLoginPage();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("says it when the reason comes after the page is shown", () => {
+      renderLoginPage();
+      act(() => noteSessionAnswer("session-ended"));
+      expect(screen.getByText(/Your session was ended/)).toBeInTheDocument();
+    });
+
+    it("takes the place of the generic message of the library", () => {
+      mockQueryParams.set("reason", "session-expired");
+      noteSessionAnswer("session-too-old");
+      renderLoginPage();
+      expect(
+        screen.getByText(/a session lasts at most 7 days/),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("Your session has ended. Please sign in again."),
+      ).not.toBeInTheDocument();
+    });
+
+    it("gives way to an error of the form", async () => {
+      noteSessionAnswer("session-ended");
+      mockSignIn.mockResolvedValueOnce({
+        errorCode: 401,
+        message: "Invalid credentials",
+      });
+      renderLoginPage();
+
+      const user = userEvent.setup();
+      await user.click(screen.getByTestId("mock-login-form"));
+
+      expect(await screen.findByText("Invalid credentials")).toBeVisible();
+      expect(
+        screen.queryByText(/Your session was ended/),
+      ).not.toBeInTheDocument();
+    });
+
+    it("is forgotten once closed, with no request sent", async () => {
+      let checks = 0;
+      server.use(
+        http.get(apiTarget("/auth/session-info"), () => {
+          checks += 1;
+          return HttpResponse.json({ data: { user: null } });
+        }),
+      );
+      mockQueryParams.set("reason", "session-expired");
+      noteSessionAnswer("session-ended");
+      renderLoginPage();
+
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /close/i }));
+
+      // Gone once faded out, and the generic message does not come back
+      await waitFor(() =>
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+      );
+      expect(sessionEndReason()).toBeNull();
+      expect(checks).toBe(0);
+    });
   });
 
   it("never shows a text read from the address", () => {

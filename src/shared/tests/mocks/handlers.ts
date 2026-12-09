@@ -627,6 +627,10 @@ export const handlers = [
     return HttpResponse.json({ data: null });
   }),
 
+  http.post(apiTarget("/auth/sign-out-everywhere"), () =>
+    HttpResponse.json({ transactionId: "signOutEverywhere" }),
+  ),
+
   http.delete(apiTarget("/auth/mfa/trusted-devices"), () =>
     HttpResponse.json({
       transactionId: "forgetTrustedDevices",
