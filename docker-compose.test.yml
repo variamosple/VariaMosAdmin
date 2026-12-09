@@ -5,9 +5,11 @@
 # of the network do not. Docker would otherwise open them on every interface,
 # past the host firewall.
 services:
-  # Socket proxy (EV-71 lot 2): the admin reaches Docker through it, for
-  # listing and inspecting containers, their logs, start, stop and restart
-  # only. Create, exec, images, volumes and networks answer 403.
+  # Socket proxy (EV-71 lot 2), as in production: tests/docker-socket-proxy/
+  # haproxy.cfg, the file of variamos_server, lets through the list, stats,
+  # logs, start, stop and restart only; the inspection of a container and
+  # its environment answer 403 (ADR-0142). A Docker call of the admin that is
+  # not on the list fails here first.
   docker-socket-proxy:
     image: lscr.io/linuxserver/socket-proxy@sha256:823dda971e9a3951257eb251586a804199819fe1587c35faa43adc7b52a2ff16
     container_name: docker-socket-proxy-test
@@ -17,6 +19,7 @@ services:
       - /tmp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./tests/docker-socket-proxy/haproxy.cfg:/templates/haproxy.cfg:ro
     environment:
       - CONTAINERS=1
       - POST=0
