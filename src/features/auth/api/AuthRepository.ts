@@ -3,6 +3,7 @@ import {
   type SessionInfoResponse,
   type singInResponse,
 } from "@variamosple/variamos-components";
+import axios from "axios";
 import { userSchema } from "@/features/user-management/api/userSchemas";
 import type { Credentials } from "@/features/user-management/domain/Entity/Credentials";
 import type { PasswordUpdate } from "@/features/user-management/domain/Entity/PasswordUpdate";
@@ -14,13 +15,21 @@ import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import { countryOfTimeZone } from "../domain/DefaultCountry";
 import type { PasswordPolicy } from "../domain/PasswordPolicy";
+import { noteSessionAnswer } from "../domain/SessionEnd";
 import {
   passwordPolicySchema,
   type SignInResult,
+  sessionEndReasonOf,
   signedInSchema,
   signInSchema,
 } from "./authSchemas";
 
+/**
+ * GET /auth/session-info. Its answer also tells the sign-in page why a
+ * session ended: the reason of a 401 (`data.reason`, EV-163) is kept, and
+ * forgotten by any other answer of the admin. A failure without an answer
+ * of the admin changes nothing.
+ */
 export const getSessionInfo = (): Promise<
   ResponseModel<SessionInfoResponse>
 > => {
@@ -30,13 +39,19 @@ export const getSessionInfo = (): Promise<
       Pragma: "no-cache",
     },
   })
-    .then((response) => Object.assign(new ResponseModel(), response.data))
-    .catch((error) =>
-      toErrorResponse(
+    .then((response) => {
+      noteSessionAnswer(null);
+      return Object.assign(new ResponseModel(), response.data);
+    })
+    .catch((error) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        noteSessionAnswer(sessionEndReasonOf(error.response.data));
+      }
+      return toErrorResponse<SessionInfoResponse>(
         error,
         "Error when trying to get session info, please try again later.",
-      ),
-    );
+      );
+    });
 };
 
 export const requestLogout = (): Promise<ResponseModel<void>> => {
@@ -141,6 +156,22 @@ export const updateUserPassword = (
       toErrorResponse(
         error,
         "Error when trying to update password, please try again later.",
+      ),
+    );
+};
+
+/**
+ * POST /auth/sign-out-everywhere (my-account::update, EV-163): ends every
+ * session of the account, this browser's included, whose cookie the admin
+ * clears. A guest is refused (403).
+ */
+export const requestSignOutEverywhere = (): Promise<ResponseModel<void>> => {
+  return ADMIN_CLIENT.post("/auth/sign-out-everywhere")
+    .then(() => new ResponseModel<void>())
+    .catch((error) =>
+      toErrorResponse<void>(
+        error,
+        "Error when trying to sign out everywhere, please try again later.",
       ),
     );
 };

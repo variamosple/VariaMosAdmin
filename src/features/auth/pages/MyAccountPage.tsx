@@ -23,6 +23,7 @@ import {
   updateUserPassword,
 } from "../api/AuthRepository";
 import { PasswordUpdateForm } from "../components/PasswordUpdateForm";
+import { SignOutEverywhere } from "../components/SignOutEverywhere";
 import { TimeZoneSetting } from "../components/TimeZoneSetting";
 import { TwoFactorCard } from "../components/TwoFactorCard";
 
@@ -224,6 +225,8 @@ const MyAccountPageComponent: FC = () => {
       />
 
       <TwoFactorCard readOnly={!canUpdate} />
+
+      {canUpdate ? <SignOutEverywhere /> : null}
 
       <PasswordUpdateForm
         showModal={password.show}
