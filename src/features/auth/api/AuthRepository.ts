@@ -4,11 +4,11 @@ import {
   type singInResponse,
 } from "@variamosple/variamos-components";
 import axios from "axios";
-import { userSchema } from "@/features/user-management/api/userSchemas";
+import { myAccountSchema } from "@/features/user-management/api/userSchemas";
 import type { Credentials } from "@/features/user-management/domain/Entity/Credentials";
 import type { PasswordUpdate } from "@/features/user-management/domain/Entity/PasswordUpdate";
 import type { PersonalInformationUpdate } from "@/features/user-management/domain/Entity/PersonalInformationUpdate";
-import type { User } from "@/features/user-management/domain/Entity/User";
+import type { MyAccount } from "@/features/user-management/domain/Entity/User";
 import type { UserRegistration } from "@/features/user-management/domain/Entity/UserRegistration";
 import { parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
@@ -110,11 +110,11 @@ export const requestSignUp = (
     );
 };
 
-export const getMyAccount = (): Promise<ResponseModel<User>> => {
+export const getMyAccount = (): Promise<ResponseModel<MyAccount>> => {
   const failure =
     "Error when trying to get account details, please try again later.";
   return ADMIN_CLIENT.get("/auth/my-account")
-    .then((response) => parseResponse(userSchema, response.data, failure))
+    .then((response) => parseResponse(myAccountSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
 
