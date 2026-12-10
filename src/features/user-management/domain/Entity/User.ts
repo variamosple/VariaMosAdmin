@@ -17,6 +17,14 @@ export interface User {
   emailValid?: boolean;
 }
 
+/**
+ * The signed-in account, as "My account" reads it. hasPassword is false for
+ * an account created through Google, which has none to change (EV-162).
+ */
+export interface MyAccount extends User {
+  hasPassword?: boolean;
+}
+
 /** The state of an account as the lists show it. */
 export const accountStatus = (user?: Pick<User, "isDeleted" | "isEnabled">) => {
   if (user?.isDeleted) return "deleted";

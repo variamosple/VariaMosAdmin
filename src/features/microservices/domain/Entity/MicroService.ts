@@ -86,7 +86,10 @@ export interface MicroServiceAuditEntry {
   serviceName: string;
   actionType: string;
   details: Record<string, JsonValue>;
+  /** The identifier of the account that acted (an e-mail in older rows) */
   performedBy: string;
+  /** The name of that account, absent when none has that identifier (EV-162) */
+  performedByName?: string;
   createdAt: string;
 }
 

@@ -408,7 +408,7 @@ const AuditTab: FC<{ settings: ServiceSettings }> = ({ settings }) => {
                     {log.actionType}
                   </Badge>
                 </td>
-                <td>{log.performedBy}</td>
+                <td>{log.performedByName ?? log.performedBy}</td>
                 <td className="small font-monospace text-break">
                   {JSON.stringify(log.details)}
                 </td>

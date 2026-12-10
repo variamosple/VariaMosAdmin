@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { PersonalInformationUpdateForModal } from "@/features/auth/components/UserInformationUpdateFormModal";
 import type { PasswordUpdate } from "@/features/user-management/domain/Entity/PasswordUpdate";
 import type { PersonalInformationUpdate } from "@/features/user-management/domain/Entity/PersonalInformationUpdate";
-import type { User } from "@/features/user-management/domain/Entity/User";
+import type { MyAccount } from "@/features/user-management/domain/Entity/User";
 import {
   LoadProblem,
   type LoadProblemKind,
@@ -30,7 +30,7 @@ import { TwoFactorCard } from "../components/TwoFactorCard";
 // The signed-in account, read again after a change or on a retry; not read
 // by a session the server would refuse it to (a guest, FRS-13)
 const useMyAccount = (canRead: boolean) => {
-  const [user, setUser] = useState<User>();
+  const [user, setUser] = useState<MyAccount>();
   const [problem, setProblem] = useState<LoadProblemKind | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -96,40 +96,37 @@ const LoadingPage: FC = () => (
 );
 
 interface AccountFieldsProps {
-  user?: User;
-  // Left out without my-account::update: the fields are only shown
-  onPasswordUpdate?: () => void;
+  user?: MyAccount;
+  // Without my-account::update the fields are only shown
+  readOnly: boolean;
+  onPasswordUpdate: () => void;
 }
 
-const AccountFields: FC<AccountFieldsProps> = ({ user, onPasswordUpdate }) => (
-  <Row className="w-100">
-    <Col className="col-12 col-md-6">
-      <span className="fw-bold">Name: </span> {user?.name}
-    </Col>
-
-    <Col className="col-12 col-md-6">
-      <span className="fw-bold">User: </span> {user?.user}
-    </Col>
-
-    <Col className="col-12 col-md-6">
-      <span className="fw-bold">Email: </span> {user?.email}
-    </Col>
-
-    <Col className="col-12 col-md-6">
-      <span className="fw-bold">Country: </span> {user?.countryName}
-    </Col>
-
-    <Col className="col-12 col-md-6">
-      <TimeZoneSetting
-        countryCode={user?.countryCode}
-        readOnly={!onPasswordUpdate}
-      />
-    </Col>
-
-    <Col className="col-12 col-md-6">
+// An account created through Google has no password to change: it can set
+// one with the link of "Forgot password", sent to its address (EV-162, E1)
+const PasswordField: FC<AccountFieldsProps> = ({
+  user,
+  readOnly,
+  onPasswordUpdate,
+}) => {
+  if (user?.hasPassword === false) {
+    return (
+      <>
+        <span className="fw-bold">Password: </span>{" "}
+        <span className="text-muted">none, you sign in with Google</span>
+        {readOnly ? null : (
+          <Link className="ms-2" to="/forgot-password">
+            Set a password
+          </Link>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
       <span className="fw-bold">Password: </span>{" "}
       <span className="text-muted">********</span>
-      {onPasswordUpdate ? (
+      {readOnly ? null : (
         <Button
           className="ms-1"
           variant="primary"
@@ -138,7 +135,38 @@ const AccountFields: FC<AccountFieldsProps> = ({ user, onPasswordUpdate }) => (
         >
           Update
         </Button>
-      ) : null}
+      )}
+    </>
+  );
+};
+
+const AccountFields: FC<AccountFieldsProps> = (props) => (
+  <Row className="w-100">
+    <Col className="col-12 col-md-6">
+      <span className="fw-bold">Name: </span> {props.user?.name}
+    </Col>
+
+    <Col className="col-12 col-md-6">
+      <span className="fw-bold">User: </span> {props.user?.user}
+    </Col>
+
+    <Col className="col-12 col-md-6">
+      <span className="fw-bold">Email: </span> {props.user?.email}
+    </Col>
+
+    <Col className="col-12 col-md-6">
+      <span className="fw-bold">Country: </span> {props.user?.countryName}
+    </Col>
+
+    <Col className="col-12 col-md-6">
+      <TimeZoneSetting
+        countryCode={props.user?.countryCode}
+        readOnly={props.readOnly}
+      />
+    </Col>
+
+    <Col className="col-12 col-md-6">
+      <PasswordField {...props} />
     </Col>
   </Row>
 );
@@ -221,7 +249,8 @@ const MyAccountPageComponent: FC = () => {
 
       <AccountFields
         user={user}
-        onPasswordUpdate={canUpdate ? () => password.setShow(true) : undefined}
+        readOnly={!canUpdate}
+        onPasswordUpdate={() => password.setShow(true)}
       />
 
       <TwoFactorCard readOnly={!canUpdate} />
