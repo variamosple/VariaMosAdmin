@@ -48,7 +48,7 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.18.7",
-    "react-svg-worldmap": "^2.7.0",
+    "react-svg-worldmap": "^3.0.0",
     "recharts": "^3.11.3",
     "web-vitals": "^6.2.3",
     "zod": "^4.6.7"
