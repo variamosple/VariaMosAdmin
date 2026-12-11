@@ -6,7 +6,7 @@
 set -e
 
 if [[ "$PLAYWRIGHT_IN_DOCKER" != "1" ]]; then
-    exec npx playwright test "$@"
+    exec ./node_modules/.bin/playwright test "$@"
 fi
 
 version=$(node -p "require('./node_modules/@playwright/test/package.json').version")
@@ -19,6 +19,6 @@ owner="$(id -u):$(id -g)"
 exec docker run --rm --network host --ipc host \
     -v "$PWD":/work -w /work \
     -e CI -e PLAYWRIGHT_WORKERS -e PLAYWRIGHT_SHARD -e OWNER="$owner" \
-    "$image" sh -c 'npx playwright test "$@"; status=$?
+    "$image" sh -c './node_modules/.bin/playwright test "$@"; status=$?
         chown -R "$OWNER" playwright-report test-results 2>/dev/null
         exit $status' playwright-test "$@"
