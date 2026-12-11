@@ -3,7 +3,10 @@ import { type FC, type ReactNode, useEffect, useState } from "react";
 import { Alert, Button, Spinner } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import type { Credentials } from "@/features/user-management/domain/Entity/Credentials";
-import { loginMessageOf } from "@/shared/api/errorMessages";
+import {
+  LOGIN_REASON_MESSAGES,
+  loginMessageOf,
+} from "@/shared/api/errorMessages";
 import { safeRedirectOf } from "@/shared/domain/SafeRedirect";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
@@ -17,7 +20,9 @@ import { GoogleLogin } from "../../components/GoogleLogin";
 import { LoginForm } from "../../components/LoginForm";
 import { MfaCodeForm } from "../../components/MfaCodeForm";
 import { redirectToOf } from "../../domain/Redirect";
+import { dismissSessionEnd } from "../../domain/SessionEnd";
 import { useLeaveWhenSignedIn } from "../../hooks/useLeaveWhenSignedIn";
+import { useSessionEndMessage } from "../../hooks/useSessionEnd";
 
 const EXPIRED_SIGN_IN_MESSAGE =
   "Your sign-in has expired, please sign in again.";
@@ -166,6 +171,24 @@ const useSignInSteps = () => {
   };
 };
 
+// The generic message of the library, sent when a page lost its session
+const GENERIC_SESSION_END = LOGIN_REASON_MESSAGES["session-expired"];
+
+/**
+ * Why the admin ended the session (EV-163), when nothing more pressing is
+ * shown: it takes the place of the generic message, never of an error of
+ * the form, and leaves the code step alone.
+ */
+const useSessionEndNotice = (
+  errorMessage: string | undefined,
+  isMfaStep: boolean,
+) => {
+  const message = useSessionEndMessage();
+  const mayShow =
+    !isMfaStep && (!errorMessage || errorMessage === GENERIC_SESSION_END);
+  return mayShow ? message : undefined;
+};
+
 interface OtherWaysProps {
   isLoading: boolean;
   onSignInAsGuest: () => void;
@@ -219,6 +242,7 @@ export const LoginPage: FC = () => {
   usePageTitle("Sign in");
   const steps = useSignInSteps();
   const { errorMessage, setErrorMessage, isMfaStep } = steps;
+  const notice = useSessionEndNotice(errorMessage, isMfaStep);
 
   // Signed in by Google already: only the country is left to offer
   if (steps.isEndingGoogleSignIn) {
@@ -248,15 +272,30 @@ export const LoginPage: FC = () => {
         <LoginForm onSignIn={steps.onSignIn} />
       )}
 
-      <Alert
-        className="w-100 m-0"
-        variant="danger"
-        show={Boolean(errorMessage)}
-        dismissible
-        onClose={() => setErrorMessage(undefined)}
-      >
-        {errorMessage}
-      </Alert>
+      {notice ? (
+        <Alert
+          className="w-100 m-0"
+          variant="warning"
+          dismissible
+          onClose={() => {
+            // The generic message of the library goes with it
+            setErrorMessage(undefined);
+            dismissSessionEnd();
+          }}
+        >
+          {notice}
+        </Alert>
+      ) : (
+        <Alert
+          className="w-100 m-0"
+          variant="danger"
+          show={Boolean(errorMessage)}
+          dismissible
+          onClose={() => setErrorMessage(undefined)}
+        >
+          {errorMessage}
+        </Alert>
+      )}
 
       {!isMfaStep && (
         <OtherWays

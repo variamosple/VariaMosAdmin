@@ -4,6 +4,26 @@ export interface MfaStatus {
   available: boolean;
   enabled: boolean;
   recoveryCodesRemaining: number;
+  /**
+   * What the account gives to turn it on or off: its password, or for an
+   * account without one (a Google account) a code mailed to it (AUTH-06).
+   * Missing from an admin older than this answer: the password.
+   */
+  proof?: MfaProofKind;
+}
+
+export type MfaProofKind = "password" | "email";
+
+/** The proof sent with the step. */
+export type MfaProof = { password: string } | { emailCode: string };
+
+/** The step a mailed code is asked for. */
+export type MfaEmailCodePurpose = "enrollment" | "disable";
+
+/** Where the code was mailed, masked, and for how long it works. */
+export interface MfaEmailCodeSent {
+  sentTo: string;
+  validForSeconds: number;
 }
 
 export interface MfaEnrollment {

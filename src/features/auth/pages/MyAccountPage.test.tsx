@@ -377,6 +377,73 @@ describe("MyAccountPage Component", () => {
     ).not.toBeInTheDocument();
   });
 
+  // EV-162: an account created through Google has no password to change
+  describe("an account without a password", () => {
+    beforeEach(() => {
+      server.use(
+        http.get(apiTarget("/auth/my-account"), () =>
+          HttpResponse.json({ data: { ...mockUser, hasPassword: false } }),
+        ),
+      );
+    });
+
+    it("offers to set one with the reset link, not to change it", async () => {
+      render(
+        <MemoryRouter>
+          <MyAccountPage />
+        </MemoryRouter>,
+      );
+
+      expect(
+        await screen.findByText("none, you sign in with Google"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Update" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Set a password" }),
+      ).toHaveAttribute("href", "/forgot-password");
+      // The time zone stays editable
+      expect(
+        screen.getByRole("button", { name: "Change" }),
+      ).toBeInTheDocument();
+    });
+
+    it("offers nothing to a session that may only read the account", async () => {
+      vi.mocked(useSession).mockReturnValue({
+        user: { id: "1", permissions: ["my-account::query"] },
+      } as never);
+      render(
+        <MemoryRouter>
+          <MyAccountPage />
+        </MemoryRouter>,
+      );
+
+      expect(
+        await screen.findByText("none, you sign in with Google"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Set a password" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("offers the change when the account says it has a password", async () => {
+    server.use(
+      http.get(apiTarget("/auth/my-account"), () =>
+        HttpResponse.json({ data: { ...mockUser, hasPassword: true } }),
+      ),
+    );
+    render(<MyAccountPage />);
+
+    expect(
+      await screen.findByRole("button", { name: "Update" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("none, you sign in with Google"),
+    ).not.toBeInTheDocument();
+  });
+
   // FRS-13: a guest has no account to read; the server would refuse it
   it("tells a session without an account where to sign in, and reads nothing", async () => {
     let reads = 0;
@@ -407,5 +474,41 @@ describe("MyAccountPage Component", () => {
       "/sign-up",
     );
     expect(reads).toBe(0);
+  });
+
+  // EV-163: only a session that may change its account may end them all
+  it("offers to sign out everywhere with my-account::update", async () => {
+    render(<MyAccountPage />);
+    expect(
+      await screen.findByRole("button", { name: "Sign out everywhere" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides sign out everywhere from a session that may not update", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "1", permissions: ["my-account::query"] },
+    } as never);
+    render(<MyAccountPage />);
+
+    await screen.findByText("John Doe");
+    expect(
+      screen.queryByRole("button", { name: "Sign out everywhere" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides sign out everywhere from a guest", () => {
+    vi.mocked(useSession).mockReturnValue({
+      user: { id: "guest", permissions: [] },
+    } as never);
+    // The page then only says it may not read an account, with links
+    render(
+      <MemoryRouter>
+        <MyAccountPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Sign out everywhere" }),
+    ).not.toBeInTheDocument();
   });
 });

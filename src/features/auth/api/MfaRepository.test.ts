@@ -8,6 +8,7 @@ import {
   getMfaStatus,
   getPendingSignIn,
   requestSignInMfa,
+  sendMfaEmailCode,
   startMfaEnrollment,
 } from "./MfaRepository";
 
@@ -47,17 +48,70 @@ describe("MfaRepository", () => {
       http.post(apiTarget("/auth/mfa/disable"), record({})),
     );
 
-    expect((await startMfaEnrollment("pass")).data?.secret).toBe("ABC");
+    expect((await startMfaEnrollment({ password: "pass" })).data?.secret).toBe(
+      "ABC",
+    );
     expect((await confirmMfaEnrollment("123456")).data?.recoveryCodes).toEqual([
       "aaaaa-bbbbb",
     ]);
-    await disableMfa("pass", "654321");
+    await disableMfa({ password: "pass" }, "654321");
 
     expect(bodies).toEqual([
       { password: "pass" },
       { code: "123456" },
       { password: "pass", code: "654321" },
     ]);
+  });
+
+  it("asks a code by email, then sends it in place of the password (AUTH-06)", async () => {
+    const bodies: Record<string, string>[] = [];
+    const record =
+      (data: object) =>
+      async ({ request }: { request: Request }) => {
+        bodies.push((await request.json()) as Record<string, string>);
+        return HttpResponse.json({ data });
+      };
+    server.use(
+      http.post(
+        apiTarget("/auth/mfa/email-code"),
+        record({ sentTo: "a***@example.test", validForSeconds: 600 }),
+      ),
+      http.post(
+        apiTarget("/auth/mfa/enrollment"),
+        record({ otpauthUri: "otpauth://totp/x", secret: "ABC" }),
+      ),
+      http.post(apiTarget("/auth/mfa/disable"), record({})),
+    );
+
+    expect((await sendMfaEmailCode("enrollment")).data).toEqual({
+      sentTo: "a***@example.test",
+      validForSeconds: 600,
+    });
+    await startMfaEnrollment({ emailCode: "12345678" });
+    await disableMfa({ emailCode: "87654321" }, "654321");
+
+    expect(bodies).toEqual([
+      { purpose: "enrollment" },
+      { emailCode: "12345678" },
+      { emailCode: "87654321", code: "654321" },
+    ]);
+  });
+
+  it("reads which proof the account gives", async () => {
+    server.use(
+      http.get(apiTarget("/auth/mfa"), () =>
+        HttpResponse.json({
+          data: {
+            available: true,
+            enabled: false,
+            recoveryCodesRemaining: 0,
+            proof: "email",
+          },
+        }),
+      ),
+    );
+
+    expect((await getMfaStatus()).data?.proof).toBe("email");
   });
 
   it("gives the error of the server", async () => {

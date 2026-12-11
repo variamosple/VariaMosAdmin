@@ -154,6 +154,37 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     });
   });
 
+  // EV-162: the actions name the account; its name is shown when found
+  it("shows the name of the account that acted, else what was recorded", async () => {
+    vi.mocked(
+      MicroServiceRepository.getMicroServiceAuditLogs,
+    ).mockResolvedValue(
+      new ResponseModel<MicroServiceAuditEntry[]>().withData([
+        {
+          ...defaultAuditLogs[0],
+          id: 1,
+          performedBy: "u-1",
+          performedByName: "Ada Admin",
+        },
+        { ...defaultAuditLogs[0], id: 2, performedBy: "old@example.com" },
+      ] as MicroServiceAuditEntry[]),
+    );
+    const user = userEvent.setup();
+    render(
+      <MicroServiceConfigModal
+        show={true}
+        serviceName="ms_admin"
+        displayName="Administration Service"
+        onHide={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole("tab", { name: /Audit Trail/i }));
+
+    expect(await screen.findByText("Ada Admin")).toBeInTheDocument();
+    expect(screen.queryByText("u-1")).not.toBeInTheDocument();
+    expect(screen.getByText("old@example.com")).toBeInTheDocument();
+  });
+
   describe("secret parameters", () => {
     const secretConfigs: MicroServiceConfigItem[] = [
       {
