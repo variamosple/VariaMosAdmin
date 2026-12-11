@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 # The token reads the repositories and writes nothing (FRS-21, TRV-74): gh
-# reads a branch of variamos_ms_admin, and the cache of the images goes
-# through the runtime token of Actions
+# reads the branches of variamos_ms_admin and variamos_ms_notifications, and
+# the cache of the images goes through the runtime token of Actions
 permissions:
   contents: read
 
@@ -54,8 +54,9 @@ jobs:
           sudo systemctl disable postgresql || true
           sudo fuser -k 5432/tcp || true
 
-          # 2. Start PostgreSQL container on port 5432
-          docker run --name postgres -e POSTGRES_USER=variamos_admin -e POSTGRES_PASSWORD=variamos_db_password -e POSTGRES_DB=VariamosDB -p 5432:5432 -d postgres:15
+          # 2. Start PostgreSQL container on port 5432, with the image of
+          # production (the tag of the notifications tests)
+          docker run --name postgres -e POSTGRES_USER=variamos_admin -e POSTGRES_PASSWORD=variamos_db_password -e POSTGRES_DB=VariamosDB -p 5432:5432 -d postgres:14.25-bookworm
 
           # 3. Wait for PostgreSQL container to be ready
           until docker exec postgres pg_isready -U variamos_admin -d VariamosDB; do
@@ -66,37 +67,43 @@ jobs:
       - name: Checkout VariaMosAdmin (frontend)
         uses: actions/checkout@v7
 
+      # variamos_ms_admin and variamos_ms_notifications are built from the
+      # branch of the same name when it exists, so that a draft pull request
+      # here tests their branch; the other services always come from main.
       # A pull request from a fork tests main: the name of its branch says
-      # nothing about the branches of variamos_ms_admin (FRS-28).
+      # nothing about the branches of the services (FRS-28).
       # A Dependabot branch tests main too: the same update of an action
-      # gets the same branch name in both repositories, and the backend one
+      # gets the same branch name in every repository, and the service one
       # can be days behind main (#268 ran against variamos_ms_admin #316).
-      - name: Resolve backend ref (same branch name if it exists, else main)
-        id: backend-ref
+      - name: Resolve the refs of the services (same branch name if it exists, else main)
+        id: refs
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          if [ "$FROM_FORK" = "true" ]; then
-            echo "Pull request from a fork; using main."
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          elif [[ "$BRANCH" == dependabot/* ]]; then
-            echo "Dependabot branch; using main."
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          elif gh api "repos/variamosple/variamos_ms_admin/branches/${BRANCH//\//%2F}" >/dev/null 2>&1; then
-            echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
-          else
-            echo "No backend branch named ${BRANCH}; using main."
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          fi
+          for repo in variamos_ms_admin variamos_ms_notifications; do
+            if [ "$FROM_FORK" = "true" ]; then
+              echo "$repo: pull request from a fork; using main."
+              ref=main
+            elif [[ "$BRANCH" == dependabot/* ]]; then
+              echo "$repo: Dependabot branch; using main."
+              ref=main
+            elif gh api "repos/variamosple/$repo/branches/${BRANCH//\//%2F}" >/dev/null 2>&1; then
+              ref=$BRANCH
+            else
+              echo "$repo: no branch named ${BRANCH}; using main."
+              ref=main
+            fi
+            echo "${repo}=${ref}" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Checkout variamos_ms_admin (backend)
         uses: actions/checkout@v7
         with:
           repository: variamosple/variamos_ms_admin
           path: variamos_ms_admin
-          ref: ${{ steps.backend-ref.outputs.ref }}
+          ref: ${{ steps.refs.outputs.variamos_ms_admin }}
 
       - name: Checkout variamos_ms_languages
         uses: actions/checkout@v7
@@ -115,6 +122,7 @@ jobs:
         with:
           repository: variamosple/variamos_ms_notifications
           path: variamos_ms_notifications
+          ref: ${{ steps.refs.outputs.variamos_ms_notifications }}
 
       - name: Checkout semantic_translator
         uses: actions/checkout@v7
@@ -133,6 +141,17 @@ jobs:
         with:
           repository: variamosple/vms_requirements_autocomplete
           path: vms_requirements_autocomplete
+
+      # The log says which branch and which commit of each service is built
+      - name: Show the branch of each service
+        run: |
+          for dir in variamos_ms_admin variamos_ms_languages vms_projects \
+            variamos_ms_notifications semantic_translator \
+            vms_domain_application vms_requirements_autocomplete; do
+            printf '%-30s %s %s\n' "$dir" \
+              "$(git -C "$dir" rev-parse --abbrev-ref HEAD)" \
+              "$(git -C "$dir" rev-parse --short HEAD)"
+          done
 
       - name: Ensure Docker socket permissions
         run: |
