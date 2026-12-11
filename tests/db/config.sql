@@ -716,17 +716,6 @@ INSERT INTO "configurations" (
 ON CONFLICT (key) DO NOTHING;
 
 --
--- Data for Name: notification_templates; Type: TABLE DATA; Schema: variamos; Owner: -
---
-
-COPY variamos.notification_templates (key, title_template, body_template, created_at) FROM stdin;
-review_assigned	Language Review Assigned	You have been assigned to review the translation for {{languageName}}.	2026-08-31 00:00:00+00
-project_created	Project Created	The project '{{projectName}}' has been created successfully.	2026-08-31 00:00:00+00
-test_template	Notification Test	Hello {{name}}, this is a real-time notification test.	2026-08-31 00:00:00+00
-admin_alert	{{title}}	{{body}}	2026-08-31 00:00:00+00
-\.
-
---
 -- PostgreSQL database dump complete
 --
 
