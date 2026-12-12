@@ -385,10 +385,12 @@ SET default_table_access_method = heap;
 
 --
 -- Name: language; Type: TABLE; Schema: variamos; Owner: -
+-- The identifiers of the languages are text in production since
+-- November 2026, as in its structure of 2026-12-02 (copy of the kit).
 --
 
 CREATE TABLE variamos.language (
-    id integer NOT NULL,
+    id text NOT NULL,
     name text,
     "abstractSyntax" jsonb,
     "concreteSyntax" jsonb,
@@ -637,7 +639,7 @@ CREATE TABLE variamos.external_function (
     url text,
     header jsonb,
     resulting_action text,
-    language_id integer,
+    language_id text,
     visible boolean DEFAULT true,
     call_on_properties_changed boolean DEFAULT false
 );
@@ -730,7 +732,7 @@ CREATE TABLE variamos.model (
     description text,
     author text,
     source text,
-    language_id integer NOT NULL,
+    language_id text NOT NULL,
     model jsonb NOT NULL,
     is_deleted boolean DEFAULT false,
     model_level character varying DEFAULT 'domain'::character varying,
@@ -975,7 +977,7 @@ CREATE TABLE variamos."user" (
 
 CREATE TABLE variamos.user_language (
     user_id text NOT NULL,
-    language_id integer NOT NULL,
+    language_id text NOT NULL,
     access_level character varying(10) DEFAULT 'OWNER'::character varying NOT NULL
 );
 
@@ -1597,14 +1599,6 @@ ALTER TABLE ONLY variamos.model_configuration
 
 
 --
--- Name: model model_language_id_fkey; Type: FK CONSTRAINT; Schema: variamos; Owner: -
---
-
-ALTER TABLE ONLY variamos.model
-    ADD CONSTRAINT model_language_id_fkey FOREIGN KEY (language_id) REFERENCES variamos.language(id);
-
-
---
 -- Name: model model_project_id_fkey; Type: FK CONSTRAINT; Schema: variamos; Owner: -
 --
 
@@ -1697,7 +1691,7 @@ ALTER TABLE ONLY variamos.role_permission
 --
 
 ALTER TABLE ONLY variamos.user_language
-    ADD CONSTRAINT user_language_language_id_fkey FOREIGN KEY (language_id) REFERENCES variamos.language(id) ON UPDATE CASCADE ON DELETE CASCADE NOT VALID;
+    ADD CONSTRAINT user_language_language_id_fkey FOREIGN KEY (language_id) REFERENCES variamos.language(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --

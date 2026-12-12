@@ -55,8 +55,8 @@ jobs:
           sudo fuser -k 5432/tcp || true
 
           # 2. Start PostgreSQL container on port 5432, with the image of
-          # production (the tag of the notifications tests)
-          docker run --name postgres -e POSTGRES_USER=variamos_admin -e POSTGRES_PASSWORD=variamos_db_password -e POSTGRES_DB=VariamosDB -p 5432:5432 -d postgres:14.25-bookworm
+          # production: the tag and digest of compose.yaml in variamos_server
+          docker run --name postgres -e POSTGRES_USER=variamos_admin -e POSTGRES_PASSWORD=variamos_db_password -e POSTGRES_DB=VariamosDB -p 5432:5432 -d postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
           # 3. Wait for PostgreSQL container to be ready
           until docker exec postgres pg_isready -U variamos_admin -d VariamosDB; do
