@@ -91,6 +91,9 @@ export const GeoChart: FC<GeoChartProps> = ({ metric }) => {
           title=""
           value-suffix=" visits"
           size="responsive"
+          // Since 3.0.0 the map draws Antarctica by default: no visit comes
+          // from it, so the map stays the one of 2.x
+          showAntarctica={false}
           data={chartData}
         />
       </div>

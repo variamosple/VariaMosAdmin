@@ -105,6 +105,25 @@ describe("GeoChart", () => {
     expect(screen.queryByText(/No recognized country/)).toBeNull();
   });
 
+  it("draws the countries without Antarctica, as the map of 2.x", () => {
+    const { container } = render(
+      <GeoChart
+        metric={{
+          id: "yearly_visits",
+          title: "Yearly visits",
+          chartType: "geo",
+          defaultFilter: "2026",
+          data: { "2026": [["FR", 2]] },
+        }}
+      />,
+    );
+
+    expect(
+      container.querySelector("[data-map-layer='countries'] path"),
+    ).not.toBeNull();
+    expect(container.querySelector(".worldmap__antarctica")).toBeNull();
+  });
+
   it("counts the visits of every unknown row", () => {
     render(
       <GeoChart
