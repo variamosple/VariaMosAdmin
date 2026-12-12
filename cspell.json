@@ -57,7 +57,8 @@
     "WCAG",
     "tmpfs",
     "lscr",
-    "aquasec"
+    "aquasec",
+    "trixie"
   ],
   "ignorePaths": [
     "node_modules/**",
