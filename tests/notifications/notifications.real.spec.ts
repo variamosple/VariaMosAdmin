@@ -97,4 +97,77 @@ test.describe("Notifications Admin - Real E2E Flows", () => {
     await search.fill(`disabled_test_${suffix}`);
     await expect(page.getByText("No matching users found")).toBeVisible();
   });
+
+  // EV-152 (ADR-0126): the bell reads the notification service with the
+  // access token the admin signs in RS256; the service checks it with the
+  // public key of the admin only. Without that key it answers 401.
+  test("the bell of the signed-in account shows a broadcast, read with the RS256 access token", async ({
+    page,
+  }) => {
+    const title = `E2E Bell ${suffix}`;
+    await login(page, adminEmail, adminPassword);
+    await page.goto(
+      "http://localhost:3000/variamos_admin/#/admin/notifications",
+    );
+    await expect(page.locator("h4")).toContainText(
+      "Manual Notifications Dashboard",
+    );
+
+    // Every active account, the signed-in administrator among them
+    await page.fill(
+      'input[placeholder="e.g., Scheduled Maintenance Alert"]',
+      title,
+    );
+    await page.fill(
+      'textarea[placeholder="Enter the notification message here..."]',
+      "Read through the bell with the signed access token.",
+    );
+    const dispatchPromise = page.waitForResponse(
+      "**/v1/admin/notifications/dispatch",
+    );
+    await page.click('button[type="submit"]');
+    await page
+      .getByRole("dialog", { name: "Send notification" })
+      .getByRole("button", { name: /^Send to \d+ accounts?$/ })
+      .click();
+    expect((await dispatchPromise).status()).toBe(200);
+
+    // Reload: the bell asks for a token, then reads the service with it
+    const tokenPromise = page.waitForResponse(
+      "**/v1/notifications/access-token",
+    );
+    const servicePromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.port === "3005" && /^\/notifications(\/counts)?$/.test(url.pathname)
+      );
+    });
+    await page.reload();
+
+    const tokenResponse = await tokenPromise;
+    expect(tokenResponse.status()).toBe(200);
+    const { data } = (await tokenResponse.json()) as {
+      data: { token: string };
+    };
+    const [encodedHeader = ""] = data.token.split(".");
+    const header = JSON.parse(
+      Buffer.from(encodedHeader, "base64url").toString("utf8"),
+    ) as { alg: string };
+    expect(header.alg).toBe("RS256");
+
+    const serviceResponse = await servicePromise;
+    expect(
+      serviceResponse.status(),
+      `${serviceResponse.url()} answered ${serviceResponse.status()}`,
+    ).toBe(200);
+
+    // The bell, not the Notifications tab: it counts the broadcast as unread
+    await page
+      .getByRole("button", { name: /^Notifications, \d+ unread$/ })
+      .click();
+    const drawer = page.getByRole("dialog", { name: "Notifications" });
+    await expect(
+      drawer.getByRole("article").filter({ hasText: title }),
+    ).toBeVisible();
+  });
 });

@@ -142,6 +142,11 @@ services:
     container_name: variamos-ms-notifications-test
     ports:
       - "127.0.0.1:3005:3005"
+    # The access token of the bell is signed in RS256 by the admin and checked
+    # with its public key only (EV-152, ADR-0126); without the key every user
+    # token gets 401. Same path as compose.yaml of variamos_server.
+    volumes:
+      - ${VARIAMOS_WORKSPACE_DIR:-../}variamos_ms_admin/jwtRS256.key.pub:/mnt/app-config/jwtRS256.key.pub:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -155,6 +160,7 @@ services:
       - DATABASE_SCHEMA=variamos_notifications
       - DATABASE_SSL=false
       - NOTIFICATION_INTERNAL_TOKEN=dev-secret-token-12345678
+      - VARIAMOS_PUBLIC_KEY_PATH=/mnt/app-config/jwtRS256.key.pub
     labels:
       - "variamos.service.monitored=true"
       - "variamos.service.name=variamos_ms_notifications"
