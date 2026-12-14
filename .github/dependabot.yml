@@ -32,3 +32,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  # The two base images of the Dockerfile are pinned by digest: each new
+  # digest or release of node:26-alpine and nginx-unprivileged comes as one
+  # weekly pull request (EV-75 lot 4, ADR-0135)
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      # Node 26 until Node 28 is LTS, as @types/node above
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

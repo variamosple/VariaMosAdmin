@@ -1,4 +1,9 @@
-FROM node:26-alpine AS build
+# Base images pinned by digest (index of all platforms), the tag kept in
+# front for the reader: two builds of the same commit start from the same
+# base, and Dependabot (docker) proposes each new digest in a pull request
+# (EV-75 lot 4, as ADR-0135 for the notifications). The packages of the
+# served image still get their fixes at each build (apk upgrade below).
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 
 # Set the working directory in the container
 WORKDIR /app
@@ -18,8 +23,10 @@ RUN npm run build && node scripts/runtime-config.mjs runtime-config
 
 # The official nginx image without root (SonarCloud S6471): it runs as the
 # nginx user (101), with its pid and temporary files under /tmp. Port 3000
-# is above 1024, so this user can listen on it.
-FROM nginxinc/nginx-unprivileged:alpine
+# is above 1024, so this user can listen on it. The exact nginx release
+# (mainline branch, as the former "alpine" tag), so that a Dependabot pull
+# request says which version it brings.
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 
 COPY ./etc/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/runtime-config /etc/nginx/variamos
