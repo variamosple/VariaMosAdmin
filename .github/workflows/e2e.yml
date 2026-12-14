@@ -65,7 +65,7 @@ jobs:
           done
 
       - name: Checkout VariaMosAdmin (frontend)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # variamos_ms_admin and variamos_ms_notifications are built from the
       # branch of the same name when it exists, so that a draft pull request
@@ -99,45 +99,45 @@ jobs:
           done
 
       - name: Checkout variamos_ms_admin (backend)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/variamos_ms_admin
           path: variamos_ms_admin
           ref: ${{ steps.refs.outputs.variamos_ms_admin }}
 
       - name: Checkout variamos_ms_languages
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/variamos_ms_languages
           path: variamos_ms_languages
 
       - name: Checkout vms_projects
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/vms_projects
           path: vms_projects
 
       - name: Checkout variamos_ms_notifications
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/variamos_ms_notifications
           path: variamos_ms_notifications
           ref: ${{ steps.refs.outputs.variamos_ms_notifications }}
 
       - name: Checkout semantic_translator
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/semantic_translator
           path: semantic_translator
 
       - name: Checkout vms_domain_application
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/vms_domain_application
           path: vms_domain_application
 
       - name: Checkout vms_requirements_autocomplete
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: variamosple/vms_requirements_autocomplete
           path: vms_requirements_autocomplete
@@ -175,13 +175,13 @@ jobs:
           PGPASSWORD=variamos_db_password PGOPTIONS="-c search_path=variamos,public" psql -h 127.0.0.1 -U variamos_admin -d VariamosDB -v ON_ERROR_STOP=1 -f tests/db/config.sql
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node26-${{ hashFiles('package-lock.json') }}
@@ -195,7 +195,7 @@ jobs:
       # runner, which only actions see: they are given to the next steps.
       # Set just before the tests, after the dependencies are installed.
       - name: Give the cache variables to docker compose
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             for (const [name, value] of Object.entries(process.env)) {
@@ -225,7 +225,7 @@ jobs:
 
       - name: Upload Playwright Report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-real-report-${{ matrix.shard }}
           path: playwright-report/
