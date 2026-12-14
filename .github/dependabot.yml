@@ -28,10 +28,18 @@ updates:
       # msw 3 renames onUnhandledRequest: 15 tests to adapt first
       - dependency-name: "msw"
         update-types: ["version-update:semver-major"]
+  # The actions are pinned by full commit SHA with a version comment: each
+  # minor and patch release comes in one weekly pull request. The Sonar
+  # action stays out of the group: the compare links of its commit message
+  # trip TruffleHog, so its updates are redone by hand
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["SonarSource/*"]
   # The two base images of the Dockerfile are pinned by digest: each new
   # digest or release of node:26-alpine and nginx-unprivileged comes as one
   # weekly pull request (EV-75 lot 4, ADR-0135)
