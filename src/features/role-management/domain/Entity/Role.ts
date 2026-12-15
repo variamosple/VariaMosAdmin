@@ -3,6 +3,12 @@ import type { Permission } from "@/features/permission-management/domain/Entity/
 export interface Role {
   id?: number;
   name: string;
+  /**
+   * False when the stored name would be refused today (ADR-0151): the server
+   * lists such a role as stored instead of failing the list. Sent by the
+   * lists and by a role read by id, not by a create or a rename.
+   */
+  nameValid?: boolean;
 }
 
 export interface RoleDetails extends Role {

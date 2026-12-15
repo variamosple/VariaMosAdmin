@@ -1,6 +1,6 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
 import type { FC } from "react";
-import { Form } from "react-bootstrap";
+import { Alert, Form } from "react-bootstrap";
 import type { DefaultValues } from "react-hook-form";
 import {
   ROLE_NAME_PATTERN,
@@ -20,10 +20,10 @@ export interface RoleFormModalProps {
   submitText?: string;
 }
 
-// A copy: the form never writes into the edited role
-const roleFields = (role?: Role): DefaultValues<Role> => ({
-  ...role,
-});
+// A copy: the form never writes into the edited role. Only what a rename
+// sends: nameValid is what the server read, not something to save
+const roleFields = (role?: Role): DefaultValues<Role> =>
+  role ? { id: role.id, name: role.name } : {};
 
 const RoleFormModalDialog: FC<RoleFormModalProps> = ({
   modalTitle,
@@ -58,6 +58,13 @@ const RoleFormModalDialog: FC<RoleFormModalProps> = ({
       holdsInput={holdsInput}
       onSubmit={onSubmit}
     >
+      {/* A name stored before today's rule (ADR-0151): saved only once valid */}
+      {defaultValue?.nameValid === false ? (
+        <Alert variant="warning">
+          The stored name would be refused today: choose a name that follows the
+          rule to rename the role.
+        </Alert>
+      ) : null}
       <Form.Group controlId="name" className="col-12 col-md-8">
         <Form.Label className="form-label ">Role name</Form.Label>
         <Form.Control

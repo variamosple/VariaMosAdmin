@@ -10,6 +10,12 @@ import {
 
 interface BugStatusFormProps {
   status: string;
+  /**
+   * False when the stored status is outside the list. The API changes a
+   * status only along its transitions, none of which leaves an unknown
+   * status: only a correction in the database can (REP-2026-12-15-008).
+   */
+  statusValid?: boolean;
   // Resolves to an error message, or null when the status changed
   onChangeStatus: (status: string, comment?: string) => Promise<string | null>;
   /** Told whether a status or a comment is chosen and not saved yet. */
@@ -18,6 +24,7 @@ interface BugStatusFormProps {
 
 export const BugStatusForm: FC<BugStatusFormProps> = ({
   status,
+  statusValid,
   onChangeStatus,
   onHoldsInputChange,
 }) => {
@@ -34,6 +41,15 @@ export const BugStatusForm: FC<BugStatusFormProps> = ({
     onHoldsInputChange,
   );
 
+  if (statusValid === false) {
+    return (
+      <Alert variant="warning" className="small">
+        <strong>Status outside the list:</strong> the stored status "{status}"
+        is not one the tracker knows, so it cannot be changed here. Only a
+        correction in the database can bring it back to the list.
+      </Alert>
+    );
+  }
   if (options.length === 0) return null;
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {

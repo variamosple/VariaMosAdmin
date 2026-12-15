@@ -187,4 +187,23 @@ describe("BugList Component", () => {
     expect(screen.getByText("Administration interface")).toBeInTheDocument();
     expect(screen.getByText("Not specified")).toBeInTheDocument();
   });
+
+  // REP-2026-12-15-008: the row of a bug whose stored status is outside the
+  // list shows that status as stored, flagged in words
+  it("flags only the bug whose status is outside the list", () => {
+    render(
+      <BugList
+        items={[
+          { ...itemAt(mockBugs, 0), statusValid: true },
+          { ...itemAt(mockBugs, 1), status: "triaged", statusValid: false },
+        ]}
+        onViewDetails={mockOnViewDetails}
+        activeTab="github"
+      />,
+    );
+
+    const rows = screen.getAllByRole("row");
+    expect(itemAt(rows, 1)).not.toHaveTextContent("Status outside the list");
+    expect(itemAt(rows, 2)).toHaveTextContent("triagedStatus outside the list");
+  });
 });

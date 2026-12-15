@@ -7,6 +7,7 @@ import type { RolePermission } from "../domain/Entity/RolePermission";
 export const roleSchema: z.ZodMiniType<Role> = z.looseObject({
   id: z.optional(z.number()),
   name: z.string(),
+  nameValid: z.optional(z.boolean()),
 });
 
 export const rolesSchema = z.array(roleSchema);
@@ -18,6 +19,7 @@ export const roleDetailsSchema: z.ZodMiniType<RoleDetails[]> = z.array(
   z.looseObject({
     id: z.optional(z.number()),
     name: z.string(),
+    nameValid: z.optional(z.boolean()),
     permissions: z.optional(z.array(permissionSchema)),
   }),
 );

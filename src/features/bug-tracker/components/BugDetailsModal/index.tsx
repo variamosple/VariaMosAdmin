@@ -102,6 +102,7 @@ const BugEditForms: FC<BugEditFormsProps> = (props) => {
         <BugStatusForm
           key={bug.status}
           status={bug.status}
+          statusValid={bug.statusValid}
           onChangeStatus={(status, comment) =>
             onChangeStatus(bug, bugId, { status, comment })
           }

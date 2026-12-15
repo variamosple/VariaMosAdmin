@@ -369,6 +369,63 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
     await expect(originalReport).toHaveCount(0);
   });
 
+  // REP-2026-12-15-008: a status stored outside the list is shown as stored,
+  // flagged in words; only a correction in the database can change it
+  test("shows a status outside the list as stored, without a status change", async ({
+    page,
+  }) => {
+    const bug = (
+      id: string,
+      issue: number,
+      status: string,
+      valid: boolean,
+    ) => ({
+      id,
+      title: `Bug ${status}`,
+      priority: "medium",
+      status,
+      statusValid: valid,
+      category: "Editor",
+      description: "Something fails.",
+      githubRepo: "owner/repo",
+      gitIssueNumber: issue,
+      attachments: [],
+    });
+
+    await page.route("**/bugs*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            bug("gh-1", 7, "triaged", false),
+            bug("gh-2", 8, "open", true),
+          ],
+        }),
+      });
+    });
+
+    await goToBugs(page);
+
+    const rows = bugRows(page);
+    const modal = page.getByRole("dialog");
+    await expect(rows.nth(0)).toContainText("triaged");
+    await expect(rows.nth(0)).toContainText("Status outside the list");
+    await expect(rows.nth(1)).not.toContainText("Status outside the list");
+
+    await rows.nth(0).getByRole("button", { name: "Details" }).click();
+    await expect(modal).toContainText(
+      'the stored status "triaged" is not one the tracker knows',
+    );
+    await expect(modal.getByLabel("New status")).toHaveCount(0);
+    await modal.getByRole("button", { name: "Close" }).first().click();
+    await expect(modal).toBeHidden();
+
+    await rows.nth(1).getByRole("button", { name: "Details" }).click();
+    await expect(modal.getByLabel("New status")).toBeVisible();
+    await expect(modal).not.toContainText("Status outside the list");
+  });
+
   test("should display Local Inbox bugs, access attachments, and perform Approve/Reject actions", async ({
     page,
   }) => {

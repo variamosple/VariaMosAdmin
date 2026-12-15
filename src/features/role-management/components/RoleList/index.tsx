@@ -6,6 +6,7 @@ import type { Role } from "@/features/role-management/domain/Entity/Role";
 import type { RoleSortField } from "@/features/role-management/domain/Entity/RolesFilter";
 import { IconButton } from "@/shared/components/IconButton";
 import { IdNameTableHead } from "@/shared/components/IdNameTableHead";
+import { StoredValueFlag } from "@/shared/components/StoredValueFlag";
 import { TableStateRow } from "@/shared/components/TableStateRow";
 import type { ListSort } from "@/shared/domain/Entity/ListSort";
 import type { PaginationControlsProps } from "@/shared/hoc/WithPagination";
@@ -48,7 +49,12 @@ export const RoleList: FC<RoleListParameters> = ({
             <tr key={role.id}>
               <td>{role.id}</td>
 
-              <td>{role.name}</td>
+              <td>
+                {role.name}
+                {role.nameValid === false && (
+                  <StoredValueFlag kind="roleName" />
+                )}
+              </td>
 
               <td>
                 <ButtonGroup size="sm">

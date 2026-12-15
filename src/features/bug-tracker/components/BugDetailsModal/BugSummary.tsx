@@ -15,7 +15,9 @@ const BugHeading: FC<{ bug: Bug }> = ({ bug }) => (
         {bug.githubRepo || "Local"}
       </Badge>
       {bug.priority ? <BugPriorityBadge priority={bug.priority} /> : null}
-      {bug.status ? <BugStatusBadge status={bug.status} /> : null}
+      {bug.status ? (
+        <BugStatusBadge status={bug.status} statusValid={bug.statusValid} />
+      ) : null}
     </div>
   </div>
 );

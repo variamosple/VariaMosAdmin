@@ -133,4 +133,63 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
       await expect(page.getByRole("dialog")).toBeHidden();
     });
   });
+
+  // ADR-0151: a name stored outside the rule is listed as stored, flagged in
+  // words, and renamed only to a valid name
+  test.describe("Role whose stored name is outside the rule", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route("**/v1/roles*", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              { id: 10, name: "Administrator", nameValid: true },
+              { id: 17, name: "Student_x", nameValid: false },
+            ],
+            totalItems: 2,
+            totalPages: 1,
+            currentPage: 1,
+          }),
+        });
+      });
+
+      await page.goto("http://localhost:3000/#/roles");
+    });
+
+    test("flags the role and renames it to a valid name", async ({ page }) => {
+      const valid = page.getByRole("row", { name: /Administrator/ });
+      const outside = page.getByRole("row", { name: /Student_x/ });
+      await expect(outside).toContainText("Name outside the rule");
+      await expect(valid).not.toContainText("Name outside the rule");
+
+      let sent: { id?: number; name?: string } | null = null;
+      await page.route("**/v1/roles/17", async (route) => {
+        sent = route.request().postDataJSON() as { id?: number; name?: string };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: { id: 17, name: "Student" } }),
+        });
+      });
+
+      await outside.getByRole("button", { name: "Edit role" }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit a Role" });
+      await expect(dialog).toContainText(
+        "The stored name would be refused today",
+      );
+
+      // The stored name is not saved again
+      await dialog.getByRole("button", { name: "Edit role" }).click();
+      await expect(
+        dialog.getByText(/Start with a capital letter/),
+      ).toBeVisible();
+      expect(sent).toBeNull();
+
+      await dialog.getByLabel("Role name").fill("Student");
+      await dialog.getByRole("button", { name: "Edit role" }).click();
+      await expect(dialog).toBeHidden();
+      expect(sent).toEqual({ id: 17, name: "Student" });
+    });
+  });
 });

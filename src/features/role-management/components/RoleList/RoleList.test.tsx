@@ -150,4 +150,18 @@ describe("RoleList Component", () => {
     await user.click(screen.getByRole("button", { name: "Name" }));
     expect(onSort).toHaveBeenCalledWith("name");
   });
+
+  // ADR-0151: listed as stored, flagged in words, and still editable
+  it("flags only the role whose stored name is outside the rule", () => {
+    renderComponent([
+      { id: 1, name: "Administrator", nameValid: true },
+      { id: 7, name: "Student_x", nameValid: false },
+    ]);
+
+    const rows = screen.getAllByRole("row");
+    expect(itemAt(rows, 1)).not.toHaveTextContent("Name outside the rule");
+    expect(itemAt(rows, 2)).toHaveTextContent("Student_x");
+    expect(itemAt(rows, 2)).toHaveTextContent("Name outside the rule");
+    expect(screen.getAllByText("Name outside the rule")).toHaveLength(1);
+  });
 });
