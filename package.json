@@ -111,11 +111,6 @@
     }
   },
   "allowScripts": {
-    "core-js@3.40.0": true,
-    "core-js-pure@3.40.0": true,
-    "msw@2.15.0": true,
-    "@biomejs/biome@2.5.7": true,
-    "esbuild@0.28.1": true,
-    "esbuild@0.25.12": true
+    "msw@2.15.0": true
   }
 }
