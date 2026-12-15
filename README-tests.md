@@ -122,3 +122,9 @@ npm run playwright:run:real     # frontend and real services
 The mocked tests run in Chromium, Firefox and WebKit. To run one browser only, as each CI job does: `npm run playwright:run:mocked -- --project=webkit`. With `PLAYWRIGHT_EDGE=1`, the only browser is Edge, which must be installed (the fourth CI job).
 
 `playwright:run:real` stops its containers with `npm run docker:test:down`, which also runs `docker image prune -f`: it removes every dangling image of the machine, not only those of the tests.
+
+In the CI, the real tests (`.github/workflows/e2e.yml`) build `variamos_ms_admin` and `variamos_ms_notifications` from the branch of the same name when it exists, else from `main`; the other services always come from `main`. They also run:
+
+- by hand, to test a branch or a commit of a service without a pull request here: `gh workflow run e2e.yml --repo variamosple/VariaMosAdmin -f admin_ref=BRANCH` (or `-f notifications_ref=BRANCH`), then `gh run watch`;
+- from the CI of a service, which calls the workflow (`workflow_call`) with the commit of its pull request;
+- every night at 04:30 UTC, with every service on `main`.
