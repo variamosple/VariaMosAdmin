@@ -384,4 +384,37 @@ describe("RoleDetailsPage Component", () => {
       { timeout: 2000 },
     );
   });
+
+  // ADR-0151: the role is shown as stored, with how to rename it
+  it.each([
+    [["roles::query", "roles::update"], /Rename the role with Edit role/],
+    [["roles::query"], /An administrator who may update roles/],
+  ])(
+    "says the stored name is outside the rule (%s)",
+    async (permissions, hint) => {
+      rights.permissions = permissions;
+      server.use(
+        http.get(apiTarget("/v1/roles/:roleId"), () =>
+          HttpResponse.json({
+            errorCode: null,
+            data: { id: 123, name: "Student_x", nameValid: false },
+          }),
+        ),
+      );
+      render(<RoleDetailsPage />);
+
+      const alert = await screen.findByText(/Name outside the rule/);
+      expect(alert.parentElement).toHaveTextContent(
+        'the stored name "Student_x" would be refused today',
+      );
+      expect(alert.parentElement).toHaveTextContent(hint);
+    },
+  );
+
+  it("says nothing about the rule for a valid name", async () => {
+    render(<RoleDetailsPage />);
+
+    expect(await screen.findByText("Admin Role")).toBeInTheDocument();
+    expect(screen.queryByText(/Name outside the rule/)).not.toBeInTheDocument();
+  });
 });

@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { Badge } from "react-bootstrap";
+import { StoredValueFlag } from "@/shared/components/StoredValueFlag";
 import { statusLabel } from "../../domain/BugStatus";
 
 const VARIANTS: Record<string, { bg: string; text?: "dark" | "white" }> = {
@@ -12,14 +13,26 @@ const VARIANTS: Record<string, { bg: string; text?: "dark" | "white" }> = {
   purged: { bg: "dark" },
 };
 
-export const BugStatusBadge: FC<{ status?: string }> = ({ status }) => {
+interface BugStatusBadgeProps {
+  status?: string;
+  /** False when the server flags the stored status as outside the list. */
+  statusValid?: boolean;
+}
+
+export const BugStatusBadge: FC<BugStatusBadgeProps> = ({
+  status,
+  statusValid,
+}) => {
   const variant = (status && VARIANTS[status]) || {
     bg: "light",
     text: "dark" as const,
   };
   return (
-    <Badge bg={variant.bg} text={variant.text}>
-      {statusLabel(status)}
-    </Badge>
+    <>
+      <Badge bg={variant.bg} text={variant.text}>
+        {statusLabel(status)}
+      </Badge>
+      {statusValid === false && <StoredValueFlag kind="bugStatus" />}
+    </>
   );
 };

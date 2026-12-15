@@ -54,4 +54,23 @@ describe("UserRoleList Component", () => {
 
     expect(mockOnRoleDelete).toHaveBeenCalledWith(mockRoles[0]);
   });
+
+  // ADR-0151: a role of the account whose stored name is outside the rule
+  it("flags a role whose stored name is outside the rule", () => {
+    render(
+      <UserRoleList
+        items={[
+          { id: 1, name: "Admin", nameValid: true },
+          { id: 7, name: "Student_x", nameValid: false },
+        ]}
+        currentPage={1}
+        totalPages={1}
+        onPageChange={vi.fn()}
+      />,
+    );
+
+    const rows = screen.getAllByRole("row");
+    expect(itemAt(rows, 1)).not.toHaveTextContent("Name outside the rule");
+    expect(itemAt(rows, 2)).toHaveTextContent("Student_xName outside the rule");
+  });
 });

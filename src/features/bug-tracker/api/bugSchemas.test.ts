@@ -76,3 +76,18 @@ describe("bug answers (EV-97 phase 2)", () => {
     ).toBe(false);
   });
 });
+
+// REP-2026-12-15-008: a status stored outside the list is read as stored
+describe("tolerant bug statuses", () => {
+  it("reads a status outside the list with its flag", () => {
+    const [read] = bugsSchema.parse([
+      { ...bug, status: "triaged", statusValid: false },
+    ]);
+
+    expect(read).toMatchObject({ status: "triaged", statusValid: false });
+  });
+
+  it("reads a bug without the flag", () => {
+    expect(bugsSchema.parse([bug])[0]?.statusValid).toBeUndefined();
+  });
+});

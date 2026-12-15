@@ -72,3 +72,26 @@ describe("BugSummary original report (EV-19)", () => {
     expect(region).toHaveTextContent("Description: Not known");
   });
 });
+
+// REP-2026-12-15-008: the status is shown as stored, flagged in words
+describe("BugSummary status outside the list", () => {
+  it("shows the stored status and flags it", () => {
+    render(
+      <BugSummary
+        bug={{ ...REWORDED, status: "triaged", statusValid: false }}
+      />,
+    );
+
+    expect(screen.getByText("triaged")).toBeInTheDocument();
+    expect(screen.getByText("Status outside the list")).toBeInTheDocument();
+  });
+
+  it("flags nothing for a status of the list", () => {
+    render(<BugSummary bug={{ ...REWORDED, statusValid: true }} />);
+
+    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Status outside the list"),
+    ).not.toBeInTheDocument();
+  });
+});

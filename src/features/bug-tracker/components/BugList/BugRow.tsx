@@ -156,7 +156,7 @@ export const BugRowComponent: FC<BugRowProps> = ({
       <td className="align-middle small">{componentLabel(bug.component)}</td>
 
       <td className="align-middle">
-        <BugStatusBadge status={bug.status} />
+        <BugStatusBadge status={bug.status} statusValid={bug.statusValid} />
       </td>
 
       <td className="align-middle small">

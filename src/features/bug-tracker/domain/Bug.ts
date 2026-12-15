@@ -16,6 +16,9 @@ export interface Bug {
   // Free text in reports older than the list of components
   component?: BugComponent | (string & {});
   status?: string;
+  // False when the stored status is outside the list: the server shows the
+  // bug as stored instead of failing the list (as nameValid, ADR-0151)
+  statusValid?: boolean;
   githubRepo?: string;
   gitIssueNumber?: number;
   githubCreator?: string;

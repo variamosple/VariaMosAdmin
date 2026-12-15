@@ -34,6 +34,7 @@ const bugSchema: z.ZodMiniType<Bug> = z.looseObject({
   ),
   component: z.optional(z.string()),
   status: z.optional(z.string()),
+  statusValid: z.optional(z.boolean()),
   githubRepo: z.optional(z.string()),
   gitIssueNumber: z.optional(z.number()),
   githubCreator: z.optional(z.string()),

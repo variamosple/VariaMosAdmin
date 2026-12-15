@@ -1,6 +1,6 @@
 import { useRouter, withPageVisit } from "@variamosple/variamos-components";
 import { type FC, useCallback, useEffect, useState } from "react";
-import { Button, Container, Spinner } from "react-bootstrap";
+import { Alert, Button, Container, Spinner } from "react-bootstrap";
 import { ArrowLeft } from "react-bootstrap-icons";
 import { useParams } from "react-router-dom";
 import type { Permission } from "@/features/permission-management/domain/Entity/Permission";
@@ -172,6 +172,20 @@ const LoadingPage: FC = () => (
   </Container>
 );
 
+// A name stored before today's rule (ADR-0151): shown, and how to fix it
+const NameOutsideRule: FC<{ name: string; canRename: boolean }> = ({
+  name,
+  canRename,
+}) => (
+  <Alert variant="warning">
+    <strong>Name outside the rule:</strong> the stored name "{name}" would be
+    refused today.{" "}
+    {canRename
+      ? "Rename the role with Edit role, in the role list."
+      : "An administrator who may update roles can rename it."}
+  </Alert>
+);
+
 const RoleDetailsPageComponent: FC = () => {
   const { navigate } = useRouter();
   const { roleId: roleIdParam } = useParams();
@@ -204,6 +218,10 @@ const RoleDetailsPageComponent: FC = () => {
       </div>
 
       <hr />
+
+      {role?.nameValid === false ? (
+        <NameOutsideRule name={role.name} canRename={canUpdate} />
+      ) : null}
 
       {problem && roleIdParam ? (
         <LoadProblem

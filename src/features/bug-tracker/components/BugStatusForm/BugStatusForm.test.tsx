@@ -58,4 +58,40 @@ describe("BugStatusForm", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  // REP-2026-12-15-008: the API leaves no unknown status, only the database
+  it("says a status outside the list cannot be changed here", () => {
+    render(
+      <BugStatusForm
+        status="triaged"
+        statusValid={false}
+        onChangeStatus={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Status outside the list/).parentElement,
+    ).toHaveTextContent(
+      'the stored status "triaged" is not one the tracker knows',
+    );
+    expect(screen.queryByLabelText("New status")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Update status" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers the next statuses of a status the server marks valid", () => {
+    render(
+      <BugStatusForm
+        status="open"
+        statusValid={true}
+        onChangeStatus={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("New status")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Status outside the list/),
+    ).not.toBeInTheDocument();
+  });
 });

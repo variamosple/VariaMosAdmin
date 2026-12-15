@@ -175,4 +175,76 @@ describe("RoleFormModal Component", () => {
     ).toBeInTheDocument();
     expect(mockOnRoleSubmit).not.toHaveBeenCalled();
   });
+
+  // ADR-0151: a name stored outside the rule is renamed to a valid one
+  describe("a role whose stored name is outside the rule", () => {
+    const outside: Role = { id: 7, name: "Student_x", nameValid: false };
+    const renderRename = () =>
+      render(
+        <RoleFormModal
+          modalTitle="Edit Role"
+          showModal={true}
+          onClose={mockOnClose}
+          defaultValue={outside}
+          onRoleSubmit={mockOnRoleSubmit}
+          isLoading={false}
+          submitText="Update role"
+        />,
+      );
+
+    it("says why, and refuses to save the stored name again", async () => {
+      const user = userEvent.setup();
+      renderRename();
+
+      expect(
+        screen.getByText(/The stored name would be refused today/),
+      ).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Role name")).toHaveValue("Student_x");
+
+      await user.click(screen.getByRole("button", { name: /Update role/i }));
+
+      expect(
+        await screen.findByText(/Start with a capital letter/),
+      ).toBeInTheDocument();
+      expect(mockOnRoleSubmit).not.toHaveBeenCalled();
+    });
+
+    it("sends the valid name, without the flag read from the server", async () => {
+      mockOnRoleSubmit.mockResolvedValue({ errorCode: null });
+      const user = userEvent.setup();
+      renderRename();
+
+      const field = screen.getByPlaceholderText("Role name");
+      await user.clear(field);
+      await user.type(field, "Student");
+      await user.click(screen.getByRole("button", { name: /Update role/i }));
+
+      await waitFor(() => {
+        expect(mockOnRoleSubmit).toHaveBeenCalledWith({
+          id: 7,
+          name: "Student",
+        });
+      });
+      expect(mockOnRoleSubmit.mock.calls[0]?.[0]).not.toHaveProperty(
+        "nameValid",
+      );
+    });
+  });
+
+  it("says nothing about the rule for a role whose name follows it", () => {
+    render(
+      <RoleFormModal
+        modalTitle="Edit Role"
+        showModal={true}
+        onClose={mockOnClose}
+        defaultValue={{ ...defaultRole, nameValid: true }}
+        onRoleSubmit={mockOnRoleSubmit}
+        isLoading={false}
+      />,
+    );
+
+    expect(
+      screen.queryByText(/The stored name would be refused today/),
+    ).not.toBeInTheDocument();
+  });
 });

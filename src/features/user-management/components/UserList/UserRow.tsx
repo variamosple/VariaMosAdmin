@@ -3,7 +3,6 @@ import { type FC, useCallback, useEffect, useState } from "react";
 import {
   Accordion,
   Alert,
-  Badge,
   Button,
   ButtonGroup,
   Spinner,
@@ -26,6 +25,7 @@ import {
 import { UserRoleFilter } from "@/features/user-management/domain/Entity/UserRoleFilter";
 import { DateTime } from "@/shared/components/DateTime";
 import { IconButton } from "@/shared/components/IconButton";
+import { StoredValueFlag } from "@/shared/components/StoredValueFlag";
 
 /** An action left out is not offered: the account has no right to it (FEB-04). */
 export interface UserRowProps {
@@ -76,16 +76,7 @@ export const UserRowComponent: FC<UserRowProps> = ({
         <td>
           {user.email}
           {/* Stored before the address was checked (EV-29) */}
-          {user.emailValid === false && (
-            <Badge
-              bg="warning"
-              text="dark"
-              className="ms-2"
-              title="This stored address would be refused today"
-            >
-              Address not well formed
-            </Badge>
-          )}
+          {user.emailValid === false && <StoredValueFlag kind="address" />}
         </td>
 
         <td>{accountStatus(user)}</td>

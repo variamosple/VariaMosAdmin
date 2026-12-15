@@ -4,6 +4,7 @@ import { ButtonGroup, Table } from "react-bootstrap";
 import { TrashFill } from "react-bootstrap-icons";
 import type { Role } from "@/features/role-management/domain/Entity/Role";
 import { IconButton } from "@/shared/components/IconButton";
+import { StoredValueFlag } from "@/shared/components/StoredValueFlag";
 import { TableStateRow } from "@/shared/components/TableStateRow";
 import type { PaginationControlsProps } from "@/shared/hoc/WithPagination";
 import type { ListState } from "@/shared/hooks/usePagedList";
@@ -47,7 +48,12 @@ export const UserRoleList: FC<UserRoleListParameters> = ({
             <tr key={role.id}>
               <td>{role.id}</td>
 
-              <td>{role.name}</td>
+              <td>
+                {role.name}
+                {role.nameValid === false && (
+                  <StoredValueFlag kind="roleName" />
+                )}
+              </td>
 
               {onRoleDelete ? (
                 <td>
