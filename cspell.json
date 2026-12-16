@@ -57,6 +57,7 @@
     "WCAG",
     "tmpfs",
     "lscr",
+    "ghcr",
     "aquasec",
     "trixie"
   ],

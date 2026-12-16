@@ -10,8 +10,13 @@ services:
   # logs, start, stop and restart only; the inspection of a container and
   # its environment answer 403 (ADR-0142). A Docker call of the admin that is
   # not on the list fails here first.
+  # Taken from ghcr.io rather than lscr.io: lscr.io relays ghcr.io with a rate
+  # limit that failed parts of the real e2e; both serve the same digest, the
+  # one of production (build 3.4.7-r0-ls105). The tag is there for Dependabot
+  # (docker-compose), which reads plain versions only; the digest decides
+  # what runs.
   docker-socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy@sha256:823dda971e9a3951257eb251586a804199819fe1587c35faa43adc7b52a2ff16
+    image: ghcr.io/linuxserver/socket-proxy:3.4.7@sha256:823dda971e9a3951257eb251586a804199819fe1587c35faa43adc7b52a2ff16
     container_name: docker-socket-proxy-test
     read_only: true
     tmpfs:
