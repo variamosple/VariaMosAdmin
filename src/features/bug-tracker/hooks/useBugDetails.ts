@@ -92,7 +92,9 @@ export const useBugDetails = (actions: BugDetailsActions) => {
       change.comment,
     );
     if (!failure) {
-      setBug({ ...shown, status: change.status });
+      // The API sets a status of the list only: a stored one outside it
+      // is gone (variamos_ms_admin #371)
+      setBug({ ...shown, status: change.status, statusValid: true });
       void fetchNotes(bugId);
     }
     return failure;

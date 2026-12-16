@@ -220,6 +220,42 @@ test.describe("User Management - Mocked Flows", () => {
       .click();
   });
 
+  // ADR-0151, variamos_ms_admin #371: the roles of an account carry
+  // nameValid; a name outside the rule is shown as stored, flagged in words
+  test("flags in the roles of an account a name stored outside the rule", async ({
+    page,
+  }) => {
+    await page.route("**/v1/users/u1/roles/details", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            { id: 10, name: "Admin", nameValid: true, permissions: [] },
+            {
+              id: 17,
+              name: "Student_x",
+              nameValid: false,
+              permissions: [{ id: 5, name: "projects::query" }],
+            },
+          ],
+        }),
+      });
+    });
+
+    const row = page.getByRole("row", { name: /john_doe/ });
+    await row.getByRole("button", { name: "Show/Hide permissions" }).click();
+
+    await expect(
+      page.getByRole("button", {
+        name: "Role: Student_x Name outside the rule",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Role: Admin", exact: true }),
+    ).toBeVisible();
+  });
+
   test("shows no recovery link of one account to the next (FEB-01)", async ({
     page,
   }) => {

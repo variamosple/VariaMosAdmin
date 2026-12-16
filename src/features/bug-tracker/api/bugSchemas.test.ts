@@ -90,4 +90,22 @@ describe("tolerant bug statuses", () => {
   it("reads a bug without the flag", () => {
     expect(bugsSchema.parse([bug])[0]?.statusValid).toBeUndefined();
   });
+
+  it("reads a malformed reporter address with its flag", () => {
+    const [read] = bugsSchema.parse([
+      { ...bug, reporterEmail: "guest at uni", reporterEmailValid: false },
+    ]);
+
+    expect(read).toMatchObject({
+      reporterEmail: "guest at uni",
+      reporterEmailValid: false,
+    });
+  });
+
+  it("reads the flag without the address a guest of the list is not sent", () => {
+    const [read] = bugsSchema.parse([{ ...bug, reporterEmailValid: false }]);
+
+    expect(read?.reporterEmail).toBeUndefined();
+    expect(read?.reporterEmailValid).toBe(false);
+  });
 });

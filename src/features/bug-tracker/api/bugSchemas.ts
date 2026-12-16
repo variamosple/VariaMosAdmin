@@ -49,6 +49,7 @@ const bugSchema: z.ZodMiniType<Bug> = z.looseObject({
   ),
   attachments: z.optional(z.array(attachmentSchema)),
   reporterEmail: z.optional(z.string()),
+  reporterEmailValid: z.optional(z.boolean()),
   assignedAdmins: z.optional(userRefsSchema),
   originalTitle: optionalText,
   originalDescription: optionalText,

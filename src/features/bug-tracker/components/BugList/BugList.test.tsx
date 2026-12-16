@@ -204,6 +204,45 @@ describe("BugList Component", () => {
 
     const rows = screen.getAllByRole("row");
     expect(itemAt(rows, 1)).not.toHaveTextContent("Status outside the list");
-    expect(itemAt(rows, 2)).toHaveTextContent("triagedStatus outside the list");
+    expect(itemAt(rows, 2)).toHaveTextContent(
+      "triaged Status outside the list",
+    );
+  });
+
+  // variamos_ms_admin #370: a malformed address of a guest comes as stored,
+  // flagged, to bug moderators only; others are sent no address
+  it("flags a malformed reporter address, and shows none it is not sent", () => {
+    render(
+      <BugList
+        items={[
+          {
+            ...itemAt(mockBugs, 0),
+            reporterEmail: "guest at uni",
+            reporterEmailValid: false,
+          },
+          {
+            ...itemAt(mockBugs, 1),
+            reporterEmail: "guest@uni.edu",
+            reporterEmailValid: true,
+          },
+          {
+            ...itemAt(mockBugs, 1),
+            id: "3-ghi-789",
+            reporterEmailValid: false,
+          },
+        ]}
+        onViewDetails={mockOnViewDetails}
+        activeTab="local"
+      />,
+    );
+
+    const rows = screen.getAllByRole("row");
+    expect(itemAt(rows, 1)).toHaveTextContent(
+      "guest at uni Address not well formed",
+    );
+    expect(itemAt(rows, 2)).toHaveTextContent("guest@uni.edu");
+    expect(itemAt(rows, 2)).not.toHaveTextContent("Address not well formed");
+    expect(itemAt(rows, 3)).toHaveTextContent("Guest");
+    expect(itemAt(rows, 3)).not.toHaveTextContent("Address not well formed");
   });
 });

@@ -59,25 +59,64 @@ describe("BugStatusForm", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  // REP-2026-12-15-008: the API leaves no unknown status, only the database
-  it("says a status outside the list cannot be changed here", () => {
+  // variamos_ms_admin #371: a status outside the list leaves to a status of
+  // an approved bug only, never back to the stored value
+  it("offers a way out of a status outside the list, without the stored one", async () => {
+    const user = userEvent.setup();
+    const onChangeStatus = vi.fn().mockResolvedValue(null);
     render(
       <BugStatusForm
         status="triaged"
         statusValid={false}
-        onChangeStatus={vi.fn()}
+        onChangeStatus={onChangeStatus}
       />,
     );
 
     expect(
       screen.getByText(/Status outside the list/).parentElement,
     ).toHaveTextContent(
-      'the stored status "triaged" is not one the tracker knows',
+      'the stored status "triaged" is not one the tracker knows. Choose a status of the list',
     );
-    expect(screen.queryByLabelText("New status")).not.toBeInTheDocument();
+    const select = screen.getByLabelText("New status") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      "open",
+      "in_progress",
+      "resolved",
+      "closed",
+    ]);
     expect(
-      screen.queryByRole("button", { name: "Update status" }),
-    ).not.toBeInTheDocument();
+      screen.getByText(
+        'The GitHub issue will be reopened, without the "in progress" label.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(select, "closed");
+    expect(
+      screen.getByText(
+        'The GitHub issue will be closed, without the "in progress" label.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Update status" }));
+
+    expect(onChangeStatus).toHaveBeenCalledWith("closed", undefined);
+  });
+
+  it("says that only the status changes for a bug without an issue", () => {
+    render(
+      <BugStatusForm
+        status="triaged"
+        statusValid={false}
+        hasIssue={false}
+        onChangeStatus={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "This bug has no GitHub issue: only its status changes.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/GitHub issue will/)).not.toBeInTheDocument();
   });
 
   it("offers the next statuses of a status the server marks valid", () => {

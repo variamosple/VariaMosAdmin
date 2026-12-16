@@ -7,6 +7,7 @@ import type { Bug } from "../../domain/Bug";
 import { componentLabel } from "../../domain/BugComponent";
 import { BugPriorityBadge } from "../BugPriorityBadge";
 import { BugStatusBadge } from "../BugStatusBadge";
+import { ReporterAddress } from "../ReporterAddress";
 
 interface BugRowProps {
   bug: Bug;
@@ -41,10 +42,20 @@ const BugReference: FC<{ bug: Bug }> = ({ bug }) => {
   );
 };
 
-const reporterOf = (bug: Bug): string =>
-  bug.githubCreator
-    ? `@${bug.githubCreator}`
-    : bug.createdBy?.name || bug.reporterEmail || "Guest";
+// Who reported the bug: an address only when the server sends it
+const Reporter: FC<{ bug: Bug }> = ({ bug }) => {
+  if (bug.githubCreator) return `@${bug.githubCreator}`;
+  if (bug.createdBy?.name) return bug.createdBy.name;
+  if (bug.reporterEmail) {
+    return (
+      <ReporterAddress
+        address={bug.reporterEmail}
+        valid={bug.reporterEmailValid}
+      />
+    );
+  }
+  return "Guest";
+};
 
 // What the operator may do with the bug in the tab shown
 type BugRowActionsProps = Omit<BugRowProps, "activeTab"> & {
@@ -160,7 +171,9 @@ export const BugRowComponent: FC<BugRowProps> = ({
       </td>
 
       <td className="align-middle small">
-        <div>{reporterOf(bug)}</div>
+        <div>
+          <Reporter bug={bug} />
+        </div>
         <div className="text-muted" style={{ fontSize: "0.75rem" }}>
           <DateTime value={bug.createdAt} dateOnly />
         </div>

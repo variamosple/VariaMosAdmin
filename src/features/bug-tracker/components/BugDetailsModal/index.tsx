@@ -98,11 +98,14 @@ const BugEditForms: FC<BugEditFormsProps> = (props) => {
         onSave={(userIds) => onSaveAssignees(bug, bugId, userIds)}
         onHoldsInputChange={onAssigneesInput}
       />
-      {bug.gitIssueNumber && bug.status ? (
+      {/* A status outside the list leaves with or without an issue (the
+          API creates none then); the other statuses move with the issue */}
+      {bug.status && (bug.gitIssueNumber || bug.statusValid === false) ? (
         <BugStatusForm
           key={bug.status}
           status={bug.status}
           statusValid={bug.statusValid}
+          hasIssue={Boolean(bug.gitIssueNumber)}
           onChangeStatus={(status, comment) =>
             onChangeStatus(bug, bugId, { status, comment })
           }

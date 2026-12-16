@@ -11,11 +11,13 @@ import {
 interface BugStatusFormProps {
   status: string;
   /**
-   * False when the stored status is outside the list. The API changes a
-   * status only along its transitions, none of which leaves an unknown
-   * status: only a correction in the database can (REP-2026-12-15-008).
+   * False when the stored status is outside the list. The API lets it go to
+   * a status of an approved bug only, and keeps the old one in the history
+   * (variamos_ms_admin #371): the form says so and offers no other.
    */
   statusValid?: boolean;
+  /** False when the bug has no GitHub issue: only its status changes. */
+  hasIssue?: boolean;
   // Resolves to an error message, or null when the status changed
   onChangeStatus: (status: string, comment?: string) => Promise<string | null>;
   /** Told whether a status or a comment is chosen and not saved yet. */
@@ -25,6 +27,7 @@ interface BugStatusFormProps {
 export const BugStatusForm: FC<BugStatusFormProps> = ({
   status,
   statusValid,
+  hasIssue = true,
   onChangeStatus,
   onHoldsInputChange,
 }) => {
@@ -41,15 +44,6 @@ export const BugStatusForm: FC<BugStatusFormProps> = ({
     onHoldsInputChange,
   );
 
-  if (statusValid === false) {
-    return (
-      <Alert variant="warning" className="small">
-        <strong>Status outside the list:</strong> the stored status "{status}"
-        is not one the tracker knows, so it cannot be changed here. Only a
-        correction in the database can bring it back to the list.
-      </Alert>
-    );
-  }
   if (options.length === 0) return null;
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -68,6 +62,13 @@ export const BugStatusForm: FC<BugStatusFormProps> = ({
   return (
     <Form onSubmit={handleSubmit} className="border rounded p-3 mb-3">
       <h6 className="mb-2">Change status</h6>
+      {statusValid === false ? (
+        <Alert variant="warning" className="small">
+          <strong>Status outside the list:</strong> the stored status "{status}"
+          is not one the tracker knows. Choose a status of the list to bring the
+          bug back to it; the history keeps the old one.
+        </Alert>
+      ) : null}
       {error ? <Alert variant="danger">{error}</Alert> : null}
       <Form.Group className="mb-2" controlId="bugNewStatus">
         <Form.Label>New status</Form.Label>
@@ -82,7 +83,11 @@ export const BugStatusForm: FC<BugStatusFormProps> = ({
             </option>
           ))}
         </Form.Select>
-        <Form.Text>{githubEffect(status, target)}</Form.Text>
+        <Form.Text>
+          {hasIssue
+            ? githubEffect(status, target)
+            : "This bug has no GitHub issue: only its status changes."}
+        </Form.Text>
       </Form.Group>
       <Form.Group className="mb-2" controlId="bugStatusComment">
         <Form.Label>Comment (optional)</Form.Label>

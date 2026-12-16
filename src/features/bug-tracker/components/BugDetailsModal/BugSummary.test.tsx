@@ -95,3 +95,51 @@ describe("BugSummary status outside the list", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+// variamos_ms_admin #370: a malformed address comes as stored, flagged, to
+// bug moderators only
+describe("BugSummary reporter address", () => {
+  const reporterLine = () => screen.getByText("Reporter Email:").parentElement;
+
+  it("flags a malformed address the server sends", () => {
+    render(
+      <BugSummary
+        bug={{
+          ...REWORDED,
+          reporterEmail: "guest at uni",
+          reporterEmailValid: false,
+        }}
+      />,
+    );
+
+    expect(reporterLine()).toHaveTextContent(
+      "guest at uni Address not well formed",
+    );
+  });
+
+  it("flags nothing for a well formed address", () => {
+    render(
+      <BugSummary
+        bug={{
+          ...REWORDED,
+          reporterEmail: "guest@uni.edu",
+          reporterEmailValid: true,
+        }}
+      />,
+    );
+
+    expect(reporterLine()).toHaveTextContent("guest@uni.edu");
+    expect(
+      screen.queryByText("Address not well formed"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows no address nor flag when the server sends none", () => {
+    render(<BugSummary bug={{ ...REWORDED, reporterEmailValid: false }} />);
+
+    expect(reporterLine()).toHaveTextContent("Reporter Email: N/A");
+    expect(
+      screen.queryByText("Address not well formed"),
+    ).not.toBeInTheDocument();
+  });
+});
