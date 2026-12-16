@@ -27,6 +27,9 @@ export interface Bug {
   createdBy?: { id: string; name: string; email?: string };
   attachments?: BugAttachment[];
   reporterEmail?: string;
+  // False when the stored address is malformed: the server sends it as
+  // stored (to bug moderators only) instead of failing the list
+  reporterEmailValid?: boolean;
   assignedAdmins?: BugUserRef[];
   // The report as its author wrote it, before an administrator reworded
   // it (EV-19). Sent to bug moderators (bugs::update) only, and absent when

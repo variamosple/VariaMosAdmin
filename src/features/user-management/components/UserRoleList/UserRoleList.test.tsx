@@ -71,6 +71,8 @@ describe("UserRoleList Component", () => {
 
     const rows = screen.getAllByRole("row");
     expect(itemAt(rows, 1)).not.toHaveTextContent("Name outside the rule");
-    expect(itemAt(rows, 2)).toHaveTextContent("Student_xName outside the rule");
+    expect(itemAt(rows, 2)).toHaveTextContent(
+      "Student_x Name outside the rule",
+    );
   });
 });

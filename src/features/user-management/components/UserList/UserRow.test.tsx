@@ -170,6 +170,41 @@ describe("UserRowComponent", () => {
     expect(screen.queryByText("Role: Admin Role")).not.toBeInTheDocument();
   });
 
+  // ADR-0151, variamos_ms_admin #371: the role details carry nameValid
+  it("flags in the accordion a role name stored outside the rule", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockReturnValue({
+      loadData: mockLoadData,
+      isLoading: false,
+      data: [
+        { id: 10, name: "Admin", nameValid: true, permissions: [] },
+        { id: 17, name: "Student_x", nameValid: false, permissions: [] },
+      ],
+      filter: {},
+      isLoaded: true,
+    });
+    render(
+      <table>
+        <tbody>
+          <UserRowComponent {...defaultProps} user={mockUserActive} />
+        </tbody>
+      </table>,
+    );
+
+    await user.click(screen.getByTitle("Show/Hide permissions"));
+
+    // The words of the flag are part of the name a screen reader reads
+    expect(
+      screen.getByRole("button", {
+        name: "Role: Student_x Name outside the rule",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Role: Admin" }),
+    ).toHaveTextContent(/^Role: Admin$/);
+    expect(screen.getAllByText("Name outside the rule")).toHaveLength(1);
+  });
+
   it("should render deleted user details correctly and hide action buttons", () => {
     const mockUserDeleted: User = {
       ...mockUserActive,

@@ -6,6 +6,7 @@ import type { Bug } from "../../domain/Bug";
 import { componentLabel } from "../../domain/BugComponent";
 import { BugPriorityBadge } from "../BugPriorityBadge";
 import { BugStatusBadge } from "../BugStatusBadge";
+import { ReporterAddress } from "../ReporterAddress";
 
 const BugHeading: FC<{ bug: Bug }> = ({ bug }) => (
   <div className="d-flex justify-content-between align-items-center mb-3">
@@ -93,7 +94,14 @@ const BugFacts: FC<{ bug: Bug }> = ({ bug }) => (
       </Col>
       <Col md={6}>
         <strong>Reporter Email: </strong>{" "}
-        {bug.reporterEmail || bug.createdBy?.email || "N/A"}
+        {bug.reporterEmail ? (
+          <ReporterAddress
+            address={bug.reporterEmail}
+            valid={bug.reporterEmailValid}
+          />
+        ) : (
+          bug.createdBy?.email || "N/A"
+        )}
       </Col>
     </Row>
 

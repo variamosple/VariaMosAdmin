@@ -220,7 +220,11 @@ const RolesDetails: FC<RolesDetailsProps> = ({
     <Accordion alwaysOpen flush>
       {roles.map((role) => (
         <Accordion.Item key={role.id} eventKey={`${role.id}`}>
-          <Accordion.Header>Role: {role.name}</Accordion.Header>
+          <Accordion.Header>
+            Role: {role.name}
+            {/* Stored before the rule of the names (ADR-0151) */}
+            {role.nameValid === false && <StoredValueFlag kind="roleName" />}
+          </Accordion.Header>
 
           <Accordion.Body>
             <div

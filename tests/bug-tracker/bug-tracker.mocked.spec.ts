@@ -370,18 +370,19 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
   });
 
   // REP-2026-12-15-008: a status stored outside the list is shown as stored,
-  // flagged in words; only a correction in the database can change it
-  test("shows a status outside the list as stored, without a status change", async ({
+  // flagged in words; variamos_ms_admin #371 lets a moderator set it to a
+  // status of an approved bug, never back to the stored value
+  test("leaves a status outside the list to a status of the list only", async ({
     page,
   }) => {
     const bug = (
       id: string,
-      issue: number,
+      issue: number | undefined,
       status: string,
       valid: boolean,
     ) => ({
       id,
-      title: `Bug ${status}`,
+      title: `Bug ${id} ${status}`,
       priority: "medium",
       status,
       statusValid: valid,
@@ -391,6 +392,7 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
       gitIssueNumber: issue,
       attachments: [],
     });
+    const sent: { status: string; comment?: string }[] = [];
 
     await page.route("**/bugs*", async (route) => {
       await route.fulfill({
@@ -400,8 +402,19 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
           data: [
             bug("gh-1", 7, "triaged", false),
             bug("gh-2", 8, "open", true),
+            bug("gh-3", undefined, "triaged", false),
           ],
         }),
+      });
+    });
+    await page.route("**/bugs/gh-1/status", async (route) => {
+      sent.push(
+        route.request().postDataJSON() as { status: string; comment?: string },
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { id: "gh-1", status: "closed" } }),
       });
     });
 
@@ -409,21 +422,105 @@ test.describe("Admin - Bug Tracker E2E Flows", () => {
 
     const rows = bugRows(page);
     const modal = page.getByRole("dialog");
-    await expect(rows.nth(0)).toContainText("triaged");
-    await expect(rows.nth(0)).toContainText("Status outside the list");
+    await expect(rows.nth(0)).toContainText("triaged Status outside the list");
     await expect(rows.nth(1)).not.toContainText("Status outside the list");
 
     await rows.nth(0).getByRole("button", { name: "Details" }).click();
     await expect(modal).toContainText(
       'the stored status "triaged" is not one the tracker knows',
     );
-    await expect(modal.getByLabel("New status")).toHaveCount(0);
+    const select = modal.getByLabel("New status");
+    await expect(select.locator("option")).toHaveText([
+      "Open",
+      "In Progress",
+      "Resolved",
+      "Closed",
+    ]);
+    await select.selectOption("closed");
+    await expect(modal).toContainText(
+      'The GitHub issue will be closed, without the "in progress" label.',
+    );
+    await modal.getByRole("button", { name: "Update status" }).click();
+
+    await expect.poll(() => sent).toEqual([{ status: "closed" }]);
+    // Back in the list: neither the stored status nor its flag, and the
+    // transitions of a closed bug
+    await expect(select.locator("option")).toHaveText(["Open"]);
+    await expect(modal).not.toContainText("Status outside the list");
+    await expect(modal).not.toContainText('"triaged"');
     await modal.getByRole("button", { name: "Close" }).first().click();
     await expect(modal).toBeHidden();
 
     await rows.nth(1).getByRole("button", { name: "Details" }).click();
-    await expect(modal.getByLabel("New status")).toBeVisible();
+    await expect(select.locator("option")).toHaveText([
+      "In Progress",
+      "Resolved",
+      "Closed",
+    ]);
     await expect(modal).not.toContainText("Status outside the list");
+    await modal.getByRole("button", { name: "Close" }).first().click();
+    await expect(modal).toBeHidden();
+
+    // Without an issue, the API changes the status alone
+    await rows.nth(2).getByRole("button", { name: "Details" }).click();
+    await expect(modal).toContainText(
+      "This bug has no GitHub issue: only its status changes.",
+    );
+  });
+
+  // variamos_ms_admin #370: a malformed address comes as stored, flagged,
+  // to bug moderators only; the screen shows none it is not sent
+  test("flags a malformed reporter address, and shows none it is not sent", async ({
+    page,
+  }) => {
+    const guest = (id: string, address: object) => ({
+      id,
+      title: `Guest report ${id}`,
+      priority: "low",
+      status: "pending",
+      category: "Editor",
+      description: "Something fails.",
+      attachments: [],
+      ...address,
+    });
+
+    await page.route("**/bugs/local*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            guest("local-1", {
+              reporterEmail: "guest at uni",
+              reporterEmailValid: false,
+            }),
+            guest("local-2", { reporterEmailValid: false }),
+          ],
+        }),
+      });
+    });
+
+    await goToBugs(page);
+    await page.getByText("Local Inbox").click();
+
+    const rows = bugRows(page);
+    const modal = page.getByRole("dialog");
+    await expect(rows.nth(0)).toContainText(
+      "guest at uni Address not well formed",
+    );
+    await expect(rows.nth(1)).toContainText("Guest");
+    await expect(rows.nth(1)).not.toContainText("Address not well formed");
+
+    await rows.nth(0).getByRole("button", { name: "Details" }).click();
+    await expect(modal).toContainText(
+      "Reporter Email: guest at uni Address not well formed",
+    );
+    await modal.getByRole("button", { name: "Close" }).first().click();
+    await expect(modal).toBeHidden();
+
+    await rows.nth(1).getByRole("button", { name: "Details" }).click();
+    await expect(modal).toContainText("Reporter Email: N/A");
+    await expect(modal).not.toContainText("Address not well formed");
   });
 
   test("should display Local Inbox bugs, access attachments, and perform Approve/Reject actions", async ({

@@ -31,14 +31,42 @@ const NEXT_STATUSES: Readonly<Record<string, readonly string[]>> = {
 export const statusLabel = (status?: string): string =>
   (status && BUG_STATUS_LABELS[status]) || status || "Unknown";
 
-export const nextStatuses = (status?: string): readonly string[] =>
-  (status && NEXT_STATUSES[status]) || [];
+/** Whether a stored status is one of the list (isBugStatus of the API). */
+const isKnownStatus = (status: string): boolean =>
+  Object.hasOwn(BUG_STATUS_LABELS, status);
+
+/**
+ * The statuses an administrator may choose from this one. A status stored
+ * outside the list leaves only to a status of an approved bug, as the API
+ * allows since variamos_ms_admin #371 (REP-2026-12-16-001): the old value is
+ * never offered back, the inbox keeps its approval.
+ */
+export const nextStatuses = (status?: string): readonly string[] => {
+  if (!status) return [];
+  if (!isKnownStatus(status)) return GITHUB_BUG_STATUSES;
+  return NEXT_STATUSES[status] ?? [];
+};
 
 const isIssueOpen = (status: string) =>
   status === "open" || status === "in_progress";
 
+/**
+ * Leaving a status outside the list, the API does not know whether the
+ * issue is open: it sets it to the state of the new status, and the label
+ * follows (BugIssueSync.applyStatusOnGitHub).
+ */
+const effectFromAnUnknownStatus = (to: string): string => {
+  if (to === "in_progress") {
+    return 'The GitHub issue will be reopened and labelled "in progress".';
+  }
+  return isIssueOpen(to)
+    ? 'The GitHub issue will be reopened, without the "in progress" label.'
+    : 'The GitHub issue will be closed, without the "in progress" label.';
+};
+
 /** What a change of status does to the public GitHub issue. */
 export const githubEffect = (from: string, to: string): string => {
+  if (!isKnownStatus(from)) return effectFromAnUnknownStatus(to);
   if (isIssueOpen(from) && !isIssueOpen(to)) {
     return "The GitHub issue will be closed.";
   }

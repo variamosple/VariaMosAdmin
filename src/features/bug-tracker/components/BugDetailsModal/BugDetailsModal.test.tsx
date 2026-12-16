@@ -101,3 +101,23 @@ describe("BugDetailsModal closing (UX-08)", () => {
     expect(onHide).toHaveBeenCalledOnce();
   });
 });
+
+// variamos_ms_admin #371: the API lets a status outside the list go, with or
+// without an issue; the statuses of the list move with the issue only
+describe("BugDetailsModal status form", () => {
+  it.each([
+    ["a status outside the list without an issue", "triaged", false, true],
+    ["a status of the list without an issue", "open", true, false],
+  ])("for %s: form shown %s", (_case, status, statusValid, shown) => {
+    render(
+      <DetailsWithDraft
+        onHide={vi.fn()}
+        bug={{ ...PENDING, status, statusValid }}
+      />,
+    );
+
+    expect(screen.queryAllByLabelText("New status")).toHaveLength(
+      shown ? 1 : 0,
+    );
+  });
+});
