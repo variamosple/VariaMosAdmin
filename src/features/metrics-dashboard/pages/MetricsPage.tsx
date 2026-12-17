@@ -2,6 +2,7 @@ import { withPageVisit } from "@variamosple/variamos-components";
 import {
   type FC,
   useCallback,
+  useDeferredValue,
   useEffect,
   useId,
   useRef,
@@ -40,6 +41,52 @@ const ChartOf: FC<{ metric: Metric; period: ChartPeriod }> = ({
   if (metric.chartType === "geo") return <GeoChart metric={metric} />;
   if (metric.chartType === "heatmap") return <HourGridChart metric={metric} />;
   return null;
+};
+
+interface PageChartsProps {
+  metrics: Metric[];
+  period: ChartPeriod;
+  labelId: string;
+}
+
+// The charts, drawn after the key figures in a render that gives way to the
+// page: drawn with them, they froze it for seconds on a slow computer
+// (E2E-webkit-instable). Meanwhile no chart of another answer shows (FEA-06).
+const PageCharts: FC<PageChartsProps> = ({ metrics, period, labelId }) => {
+  const drawn = useDeferredValue(metrics);
+  if (drawn !== metrics) {
+    return (
+      <div className="w-100 text-center my-3">
+        <Spinner
+          animation="border"
+          size="sm"
+          variant="primary"
+          role="status"
+          aria-label="Drawing the charts"
+        />
+      </div>
+    );
+  }
+  const charts = metrics.filter((metric) => metric.chartType !== "kpi");
+  if (charts.length === 0) return null;
+  return (
+    <section aria-labelledby={labelId}>
+      <h2 id={labelId} className="fs-4">
+        Charts
+      </h2>
+      <Row className="g-3">
+        {charts.map((metric) => (
+          <Col
+            key={metric.id}
+            xs={12}
+            lg={metric.chartType === "line" ? 12 : 6}
+          >
+            <ChartOf metric={metric} period={period} />
+          </Col>
+        ))}
+      </Row>
+    </section>
+  );
 };
 
 const MetricsPageComponent: FC = () => {
@@ -84,7 +131,6 @@ const MetricsPageComponent: FC = () => {
 
   const overview = metrics.find((metric) => metric.id === "overview");
   const content = metrics.find((metric) => metric.id === "content_overview");
-  const charts = metrics.filter((metric) => metric.chartType !== "kpi");
 
   return (
     <Container fluid="lg" className="my-2">
@@ -163,24 +209,11 @@ const MetricsPageComponent: FC = () => {
         </section>
       ) : null}
 
-      {charts.length > 0 ? (
-        <section aria-labelledby={`${sectionId}-charts`}>
-          <h2 id={`${sectionId}-charts`} className="fs-4">
-            Charts
-          </h2>
-          <Row className="g-3">
-            {charts.map((metric) => (
-              <Col
-                key={metric.id}
-                xs={12}
-                lg={metric.chartType === "line" ? 12 : 6}
-              >
-                <ChartOf metric={metric} period={period} />
-              </Col>
-            ))}
-          </Row>
-        </section>
-      ) : null}
+      <PageCharts
+        metrics={metrics}
+        period={period}
+        labelId={`${sectionId}-charts`}
+      />
     </Container>
   );
 };
