@@ -267,6 +267,29 @@ describe("PeriodPicker", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the hidden labels of a grid in its table, not in the page", () => {
+    render(
+      <HourGridChart
+        metric={{
+          id: "visits_by_hour",
+          title: "Visits by day and hour (UTC)",
+          chartType: "heatmap",
+          defaultFilter: "day",
+          labelKey: "hour",
+          data: [{ day: 2, hour: 14, count: 1 }],
+        }}
+      />,
+    );
+    // The labels for screen readers are placed in their nearest positioned
+    // ancestor: the table, so that a text the charts measure does not move
+    // them all (WebKit froze the page for seconds)
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("position-relative");
+    expect(
+      within(table).getByTestId("visits_by_hour-2-14").firstElementChild,
+    ).toHaveClass("visually-hidden");
+  });
+
   it("names what a grid counts: visits, sign-ins, or events for another one", () => {
     const grid = (id: string): Metric => ({
       id,
