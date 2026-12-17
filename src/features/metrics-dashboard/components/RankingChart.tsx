@@ -13,6 +13,7 @@ import {
 import { type Metric, rankingOf } from "../domain/Entity/Metric";
 import { type PageArea, pageOf } from "../domain/Entity/pageNames";
 import { ChartCard } from "./ChartCard";
+import { ChartOnSight } from "./ChartOnSight";
 
 const AREA_COLORS: Record<PageArea, string> = {
   Languages: "#0d6efd",
@@ -37,6 +38,7 @@ export const RankingChart: FC<RankingChartProps> = ({ metric }) => {
       fill: AREA_COLORS[page?.area ?? "Languages"],
     };
   });
+  const height = rows.length * BAR_HEIGHT + 24;
   const areas = isPages
     ? [...new Set(rankingOf(metric).map((row) => pageOf(row.label).area))]
     : [];
@@ -57,33 +59,35 @@ export const RankingChart: FC<RankingChartProps> = ({ metric }) => {
           ))}
         </ul>
       ) : null}
-      <ResponsiveContainer width="100%" height={rows.length * BAR_HEIGHT + 24}>
-        <BarChart
-          data={rows}
-          layout="vertical"
-          margin={{ top: 0, right: 48, left: 0, bottom: 0 }}
-        >
-          <XAxis type="number" hide allowDecimals={false} />
-          <YAxis
-            type="category"
-            dataKey="name"
-            width={160}
-            tick={{ fontSize: 12 }}
-            interval={0}
-          />
-          <Tooltip />
-          <Bar
-            dataKey="count"
-            name="Count"
-            isAnimationActive={false}
-            shape={(props: BarShapeProps) => (
-              <Rectangle {...props} fill={rows[props.index]?.fill} />
-            )}
+      <ChartOnSight height={height} drawing={metric}>
+        <ResponsiveContainer width="100%" height={height}>
+          <BarChart
+            data={rows}
+            layout="vertical"
+            margin={{ top: 0, right: 48, left: 0, bottom: 0 }}
           >
-            <LabelList dataKey="count" position="right" fontSize={12} />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+            <XAxis type="number" hide allowDecimals={false} />
+            <YAxis
+              type="category"
+              dataKey="name"
+              width={160}
+              tick={{ fontSize: 12 }}
+              interval={0}
+            />
+            <Tooltip />
+            <Bar
+              dataKey="count"
+              name="Count"
+              isAnimationActive={false}
+              shape={(props: BarShapeProps) => (
+                <Rectangle {...props} fill={rows[props.index]?.fill} />
+              )}
+            >
+              <LabelList dataKey="count" position="right" fontSize={12} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </ChartOnSight>
     </ChartCard>
   );
 };
