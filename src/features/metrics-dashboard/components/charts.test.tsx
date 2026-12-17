@@ -20,6 +20,26 @@ vi.mock("recharts", async (importOriginal) => {
   };
 });
 
+// The charts are on the screen: drawn as soon as they are observed
+class OnScreenObserver {
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe() {
+    this.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as never,
+    );
+  }
+  disconnect() {}
+}
+
+const setupObserver = window.IntersectionObserver;
+beforeEach(() => {
+  window.IntersectionObserver = OnScreenObserver as never;
+});
+afterEach(() => {
+  window.IntersectionObserver = setupObserver;
+});
+
 const series = (rows: [string, number, string][]): Metric => ({
   id: "sign_ins",
   title: "Sign-ins",

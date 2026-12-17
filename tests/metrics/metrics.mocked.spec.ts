@@ -294,8 +294,11 @@ test.describe("Metrics - Mocked E2E Flows", () => {
       visitGrid.getByText("Busiest: Wednesday, 15:00–16:00 (9 visits)."),
     ).toBeVisible();
     expect(asked[0]?.get("timeZone")).toBeTruthy();
-    // Pages under a readable name
-    await expect(page.getByText("My languages")).toBeVisible();
+    // Pages under a readable name; a chart is drawn when it comes near the
+    // screen, as a reader scrolls to it
+    const pages = page.getByRole("region", { name: "Most visited pages" });
+    await pages.scrollIntoViewIfNeeded();
+    await expect(pages.getByText("My languages")).toBeVisible();
     expect(asked[0]?.get("startDate")).toBeTruthy();
 
     const reread = page.waitForRequest(/\/v1\/metrics\?/);

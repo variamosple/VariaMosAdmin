@@ -1,33 +1,38 @@
 import type { PeriodStep } from "./ChartPeriod";
 import type { KeyFigure } from "./Metric";
 
-const UTC = "UTC";
+// Made once: toLocaleDateString makes a formatter at each call, and an axis
+// writes each of its dates several times while it places them (hundreds of
+// calls a page, which WebKit spent tens of ms on)
+const MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const FULL_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 /** A step of a chart over time, as an axis label. */
 export const stepLabel = (date: string, step: PeriodStep): string => {
   if (step === "month") {
-    return new Date(`${date}-01T00:00:00Z`).toLocaleDateString("en-GB", {
-      month: "short",
-      year: "numeric",
-      timeZone: UTC,
-    });
+    return MONTH.format(new Date(`${date}-01T00:00:00Z`));
   }
-  const day = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: UTC,
-  });
+  const day = DAY.format(new Date(`${date}T00:00:00Z`));
   return step === "week" ? `w/c ${day}` : day;
 };
 
 /** A day of a period, written in full. */
 export const dayLabel = (date: string): string =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: UTC,
-  });
+  FULL_DAY.format(new Date(`${date}T00:00:00Z`));
 
 /** A key figure written with its unit; none is a dash. */
 export const figureText = (
