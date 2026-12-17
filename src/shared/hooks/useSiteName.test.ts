@@ -8,8 +8,7 @@ import { loadSiteName, resetSiteName, useSiteName } from "./useSiteName";
 const publicSettingsUrl = `${(AppConfig.ADMIN_API_URL || "").replace(/\/$/, "")}/v1/configurations/public`;
 
 type PublicSettingsBody =
-  | { data: { siteName: string } }
-  | { errorCode: number; message: string };
+  { data: { siteName: string } } | { errorCode: number; message: string };
 
 const serverAnswers = (body: PublicSettingsBody, status = 200) =>
   server.use(

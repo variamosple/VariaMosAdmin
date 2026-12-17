@@ -5,12 +5,7 @@ const JOURNAL_PAGE_SIZE = 50;
 
 /** A value read from JSON, as the journal stores before and after. */
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** The account of an entry, when it still exists. */
 export interface JournalAccount {

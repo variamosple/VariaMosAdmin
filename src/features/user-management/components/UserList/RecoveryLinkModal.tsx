@@ -13,8 +13,7 @@ interface GeneratedLink {
 }
 
 type LinkOutcome =
-  | { url: string | undefined }
-  | { error: { title: string; message: string } };
+  { url: string | undefined } | { error: { title: string; message: string } };
 
 const requestLink = async (userId: string): Promise<LinkOutcome> => {
   try {

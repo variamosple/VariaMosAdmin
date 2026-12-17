@@ -5,11 +5,7 @@ import type {
 } from "./Configuration";
 
 export type ScheduledChangeStatus =
-  | "scheduled"
-  | "applied"
-  | "cancelled"
-  | "conflict"
-  | "refused";
+  "scheduled" | "applied" | "cancelled" | "conflict" | "refused";
 
 /** A change of a setting planned for a later date (EV-115 lot B). */
 export interface ScheduledChange {
