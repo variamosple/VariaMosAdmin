@@ -28,9 +28,7 @@ interface ContainerInstanceInfo {
 
 type JsonPrimitive = string | number | boolean | null;
 type JsonValue =
-  | JsonPrimitive
-  | JsonPrimitive[]
-  | Record<string, JsonPrimitive>;
+  JsonPrimitive | JsonPrimitive[] | Record<string, JsonPrimitive>;
 
 interface HealthCheckDetail {
   status: HealthStatus;
