@@ -26,9 +26,18 @@ test.describe("User Management - Real E2E Flows", () => {
     await page.getByText("Users", { exact: true }).click();
     await expect(page).toHaveURL(/.*users.*/);
 
-    const searchPromise = page.waitForResponse("**/v1/users?*");
+    // The answer to this search, not to the first reading of the list: the
+    // search starts a moment after the typing, and its answer replaces the
+    // list. Read too early, the list changed under the clicks that follow.
+    const searchPromise = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith("/v1/users") &&
+        new URL(response.url()).searchParams.get("search") === targetUserEmail,
+    );
     await page.locator('input[id="search"]').fill(targetUserEmail);
     await searchPromise;
+    // The list shows the answer: the searched account alone
+    await expect(page.locator("tbody tr")).toHaveCount(1);
 
     const row = page.locator("tr", { hasText: targetUserEmail });
     await expect(row.locator("td").nth(3)).toHaveText("active");
