@@ -109,7 +109,8 @@ describe("MetricsPage", () => {
       "text-danger",
     );
     expect(screen.getByText("On the platform today")).toBeInTheDocument();
-    expect(screen.getByTestId("time-chart")).toHaveTextContent(
+    // The charts come after the key figures
+    expect(await screen.findByTestId("time-chart")).toHaveTextContent(
       "Visits and visitors",
     );
     expect(screen.getByTestId("ranking-chart")).toHaveTextContent(

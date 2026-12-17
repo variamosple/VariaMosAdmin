@@ -78,8 +78,12 @@ export const HourGridChart: FC<HourGridChartProps> = ({ metric }) => {
         Busiest: {WEEK_DAYS[busiest.day]}, {hourText(busiest.hour)} (
         {counted(busiest.count)}).
       </p>
+      {/* Positioned: its hidden labels (about 200 a grid, absolute) are
+          then placed in the table, not in the whole page. Placed in the
+          page, WebKit placed them all again at each text that the charts
+          measure, and the page froze for seconds (E2E-webkit-instable) */}
       <table
-        className="w-100"
+        className="w-100 position-relative"
         style={{
           tableLayout: "fixed",
           borderCollapse: "separate",
