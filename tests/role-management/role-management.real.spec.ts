@@ -45,10 +45,19 @@ test.describe("Role & Permission Management - Real E2E Flows", () => {
       .click();
     await createPromise;
 
-    const rolesPromise = page.waitForResponse("**/v1/roles?*");
+    // The answer to this search, not to the reading of the list after the
+    // creation: the search starts a moment after the typing, and its answer
+    // replaces the list
+    const rolesPromise = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith("/v1/roles") &&
+        new URL(response.url()).searchParams.get("name") === customRoleName,
+    );
     await page.locator('input[id="search"]').click();
     await page.locator('input[id="search"]').fill(customRoleName);
     await rolesPromise;
+    // The list shows the answer: the searched role alone
+    await expect(page.locator("tbody tr")).toHaveCount(1);
 
     await expect(page.locator("td", { hasText: customRoleName })).toBeVisible();
 
