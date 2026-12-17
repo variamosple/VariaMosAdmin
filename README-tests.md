@@ -77,6 +77,20 @@ vi.mock("@variamosple/variamos-components", async () =>
 - Render a component that uses the router with `renderPage`, or wrap it in `<MemoryRouter>`.
 - Replace a global (`window.open`, `location`, `IntersectionObserver`…) with `vi.stubGlobal`, and an environment variable with `vi.stubEnv`, never by assignment or `Object.defineProperty`: the configuration restores them after each test (`unstubGlobals`, `unstubEnvs`). `userEvent.setup()` already puts a clipboard on `navigator`.
 
+### Random order
+
+The files and the tests run in a random order (`sequence.shuffle` in `vitest.config.mts`, EV-94). Each run draws a seed and prints it at the top, locally as in the CI log of the test step:
+
+```text
+Running tests with seed "1765912345678"
+```
+
+A test that fails in one order and passes in another counts on what another test left: a module variable, the title of the document, a mock or a handler not reset. Run that order again with its seed, find the state it reads, and repair it: the test sets what it needs in a `beforeEach`. Do not run the suite again until it passes, add no `retry`, and do not take the test out of the random order.
+
+```shell
+npm test -- --sequence.seed=1765912345678
+```
+
 ---
 
 ## End-to-end tests
