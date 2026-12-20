@@ -133,6 +133,11 @@ describe("chart data", () => {
       area: "Languages",
     });
     expect(pageOf("SharedExperimentsList").area).toBe("Laboratory");
+    // Its visits keep their id: only the name shown follows the menu entry
+    expect(pageOf("notifications-admin-dashboard")).toEqual({
+      name: "Send notifications",
+      area: "Administration",
+    });
     expect(pageOf("SomethingNew")).toEqual({
       name: "SomethingNew",
       area: "Other",

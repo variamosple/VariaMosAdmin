@@ -106,6 +106,14 @@ describe("NotificationsAdminPage Component Tests", () => {
     expect(screen.getByLabelText(/Specific Users/i)).toBeInTheDocument();
   });
 
+  // The tab is named like the menu entry, not like the header bell
+  it("names the tab after what the page does", async () => {
+    render(<NotificationsAdminPage />);
+    await screen.findByLabelText(/Broadcast/i);
+
+    expect(document.title).toBe("Send notifications — VariaMos");
+  });
+
   it("allows selecting by roles and toggling specific roles", async () => {
     render(<NotificationsAdminPage />);
 

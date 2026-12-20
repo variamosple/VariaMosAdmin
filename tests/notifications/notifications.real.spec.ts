@@ -19,8 +19,10 @@ test.describe("Notifications Admin - Real E2E Flows", () => {
     await login(page, adminEmail, adminPassword);
     await page.goto("http://localhost:3000/variamos_admin/");
 
-    // Click the Notifications tab in the sub-menu navbar (avoiding the header bell icon)
-    await page.locator("text=Notifications").last().click();
+    // The entry of the sub-menu, named apart from the header bell
+    await page
+      .getByRole("button", { name: "Send notifications", exact: true })
+      .click();
     await expect(page).toHaveURL(/.*notifications.*/);
 
     // Verify page loads
