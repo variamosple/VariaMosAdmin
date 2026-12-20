@@ -393,7 +393,7 @@ const SubmitButton: FC<{ submitting: boolean }> = ({ submitting }) => (
 );
 
 const NotificationsAdminPageComponent: FC = () => {
-  usePageTitle("Notifications");
+  usePageTitle("Send notifications");
   const draft = useNotificationDraft();
   const roles = useRoleOptions();
   const dispatch = useDispatch(draft);

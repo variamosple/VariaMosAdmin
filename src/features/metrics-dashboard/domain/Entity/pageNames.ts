@@ -22,7 +22,7 @@ const PAGES: Record<string, { name: string; area: PageArea }> = {
   AdminJournal: { name: "Activity journal", area: "Administration" },
   Metrics: { name: "Metrics", area: "Administration" },
   "notifications-admin-dashboard": {
-    name: "Notifications",
+    name: "Send notifications",
     area: "Administration",
   },
   MyAccount: { name: "My account", area: "Administration" },
