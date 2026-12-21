@@ -67,14 +67,30 @@ export const accountLabel = (
   return id ? `${id} (deleted account)` : "—";
 };
 
-export const OutcomeBadge: FC<{ outcome: string }> = ({ outcome }) => (
-  <Badge bg={outcome === "success" ? "success" : "danger"}>{outcome}</Badge>
-);
+const OUTCOME_COLORS: Readonly<Record<string, string>> = {
+  success: "success",
+  warning: "warning",
+};
+
+/** Green, orange for a security alert, red for anything else. */
+export const OutcomeBadge: FC<{ outcome: string }> = ({ outcome }) => {
+  const color = OUTCOME_COLORS[outcome] ?? "danger";
+  // Dark text on orange: white falls under the AA contrast
+  return (
+    <Badge bg={color} text={color === "warning" ? "dark" : undefined}>
+      {outcome}
+    </Badge>
+  );
+};
 
 /** Period, account and outcome, registered by the form of each journal. */
 export const CommonFilterFields: FC<
-  Record<keyof CommonFields, UseFormRegisterReturn> & { timeZone: string }
-> = ({ from, to, user, outcome, timeZone }) => {
+  Record<keyof CommonFields, UseFormRegisterReturn> & {
+    timeZone: string;
+    /** The outcomes the journal has, offered by the filter. */
+    outcomes: readonly string[];
+  }
+> = ({ from, to, user, outcome, timeZone, outcomes }) => {
   const zoneId = useId();
   return (
     <>
@@ -119,8 +135,11 @@ export const CommonFilterFields: FC<
           <Form.Label>Outcome</Form.Label>
           <Form.Select {...outcome}>
             <option value="">All</option>
-            <option value="success">success</option>
-            <option value="failed">failed</option>
+            {outcomes.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
           </Form.Select>
         </Form.Group>
       </Col>

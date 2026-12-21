@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
@@ -55,6 +55,9 @@ const accessEntry: AccessEntry = {
   path: "/v1/users",
   statusCode: 403,
 };
+
+// The outcome of an entry, not the option of the filter with the same text
+const BADGE = { selector: ".badge" };
 
 /** Answers the journal routes and keeps the query of each request. */
 const serveJournals = (
@@ -221,6 +224,66 @@ describe("Journal page (T-24 lot 3)", () => {
 
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1]?.params.get("pageNumber")).toBe("2");
+  });
+
+  it("shows a security alert as an orange warning, and filters on it (EV-88)", async () => {
+    const user = userEvent.setup();
+    const requests = serveJournals([
+      activityEntry({
+        actorId: null,
+        actor: null,
+        action: "security.alert",
+        entityType: "security-alert",
+        entityId: "address:203.0.113.7",
+        outcome: "warning",
+        before: null,
+        after: { rule: "failed-sign-ins", count: 10, windowMinutes: 15 },
+        transactionId: null,
+      }),
+    ]);
+    render(<JournalPage />);
+
+    const badge = await screen.findByText("warning", { selector: ".badge" });
+    expect(badge).toHaveClass("bg-warning", "text-dark");
+    expect(
+      screen.getByText("security-alert address:203.0.113.7"),
+    ).toBeVisible();
+
+    await user.selectOptions(screen.getByLabelText("Outcome"), "warning");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]?.params.get("outcome")).toBe("warning");
+  });
+
+  it("colors a success green and a failure red", async () => {
+    serveJournals([
+      activityEntry(),
+      activityEntry({ id: "2", outcome: "failed", errorCode: "FORBIDDEN" }),
+    ]);
+    render(<JournalPage />);
+
+    expect(await screen.findByText("success", BADGE)).toHaveClass("bg-success");
+    expect(screen.getByText("success", BADGE)).not.toHaveClass("text-dark");
+    expect(screen.getByText("failed", BADGE)).toHaveClass("bg-danger");
+  });
+
+  it("offers no warning filter on the access journal, which has none", async () => {
+    const user = userEvent.setup();
+    serveJournals();
+    render(<JournalPage />);
+    await screen.findByRole("cell", { name: "role.update" });
+    expect(screen.getByRole("option", { name: "warning" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Access" }));
+    await screen.findByRole("cell", { name: "access.refused" });
+
+    const access = screen.getByRole("tabpanel", { name: "Access" });
+    const outcomes = within(access)
+      .getAllByRole("option")
+      .filter((option) => option.closest("select")?.id === "journal-outcome")
+      .map((option) => option.textContent);
+    expect(outcomes).toEqual(["All", "success", "failed"]);
   });
 
   it("reads the access journal when its tab is opened", async () => {

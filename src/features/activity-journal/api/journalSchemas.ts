@@ -1,8 +1,10 @@
 import * as z from "zod/mini";
-import type {
-  AccessEntry,
-  ActivityEntry,
-  JsonValue,
+import {
+  ACCESS_OUTCOMES,
+  ACTIVITY_OUTCOMES,
+  type AccessEntry,
+  type ActivityEntry,
+  type JsonValue,
 } from "../domain/JournalEntry";
 
 // Journal entries as variamos_ms_admin reads them from its two log tables
@@ -17,7 +19,8 @@ const accountSchema = z.nullable(
   }),
 );
 
-const outcomeSchema = z.enum(["success", "failed"]);
+const activityOutcomeSchema = z.enum(ACTIVITY_OUTCOMES);
+const accessOutcomeSchema = z.enum(ACCESS_OUTCOMES);
 
 const freeJson = z.custom<JsonValue>();
 
@@ -30,7 +33,7 @@ export const activityEntriesSchema: z.ZodMiniType<ActivityEntry[]> = z.array(
     action: z.string(),
     entityType: z.string(),
     entityId: z.nullable(z.string()),
-    outcome: outcomeSchema,
+    outcome: activityOutcomeSchema,
     errorCode: z.nullable(z.string()),
     before: freeJson,
     after: freeJson,
@@ -45,7 +48,7 @@ export const accessEntriesSchema: z.ZodMiniType<AccessEntry[]> = z.array(
     userId: z.nullable(z.string()),
     user: accountSchema,
     event: z.string(),
-    outcome: outcomeSchema,
+    outcome: accessOutcomeSchema,
     reason: z.nullable(z.string()),
     ip: z.nullable(z.string()),
     method: z.nullable(z.string()),

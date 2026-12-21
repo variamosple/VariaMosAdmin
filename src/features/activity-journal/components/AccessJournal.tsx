@@ -4,7 +4,11 @@ import { useForm } from "react-hook-form";
 import { DateTime } from "@/shared/components/DateTime";
 import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryAccessLogs } from "../api/JournalRepository";
-import { ACCESS_EVENTS, AccessFilter } from "../domain/JournalEntry";
+import {
+  ACCESS_EVENTS,
+  ACCESS_OUTCOMES,
+  AccessFilter,
+} from "../domain/JournalEntry";
 import { useJournal } from "../hooks/useJournal";
 import {
   accountLabel,
@@ -55,6 +59,7 @@ export const AccessJournal: FC = () => {
             to={register("to")}
             user={register("user")}
             outcome={register("outcome")}
+            outcomes={ACCESS_OUTCOMES}
             timeZone={timeZone}
           />
           <Col md={3}>
