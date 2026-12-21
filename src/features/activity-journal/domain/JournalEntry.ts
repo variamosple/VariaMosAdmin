@@ -14,6 +14,13 @@ export interface JournalAccount {
   email: string | null;
 }
 
+/**
+ * The outcomes of each journal. A security alert is a warning line of the
+ * activity journal (EV-88, EV88-journal-warn); the access journal has none.
+ */
+export const ACTIVITY_OUTCOMES = ["success", "failed", "warning"] as const;
+export const ACCESS_OUTCOMES = ["success", "failed"] as const;
+
 export interface ActivityEntry {
   id: string;
   occurredAt: string;
@@ -22,7 +29,7 @@ export interface ActivityEntry {
   action: string;
   entityType: string;
   entityId: string | null;
-  outcome: "success" | "failed";
+  outcome: (typeof ACTIVITY_OUTCOMES)[number];
   errorCode: string | null;
   before: JsonValue;
   after: JsonValue;
@@ -35,7 +42,7 @@ export interface AccessEntry {
   userId: string | null;
   user: JournalAccount | null;
   event: string;
-  outcome: "success" | "failed";
+  outcome: (typeof ACCESS_OUTCOMES)[number];
   reason: string | null;
   ip: string | null;
   method: string | null;

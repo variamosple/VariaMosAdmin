@@ -6,6 +6,7 @@ import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryActivityLogs } from "../api/JournalRepository";
 import {
   ACTIVITY_ACTIONS,
+  ACTIVITY_OUTCOMES,
   type ActivityEntry,
   ActivityFilter,
   ENTITY_TYPES,
@@ -85,6 +86,7 @@ export const ActivityJournal: FC = () => {
             user={register("user")}
             outcome={register("outcome")}
             timeZone={timeZone}
+            outcomes={ACTIVITY_OUTCOMES}
           />
           <Col md={3}>
             <Form.Group controlId="activity-action">
