@@ -25,8 +25,9 @@ RUN npm run build && node scripts/runtime-config.mjs runtime-config
 # nginx user (101), with its pid and temporary files under /tmp. Port 3000
 # is above 1024, so this user can listen on it. The exact nginx release
 # (mainline branch, as the former "alpine" tag), so that a Dependabot pull
-# request says which version it brings.
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+# request says which version it brings. Since nginx 1.31.7 it is published
+# under nginx/, no longer under nginxinc/ (ADR-0191).
+FROM nginx/nginx-unprivileged:1.31.11-alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
 
 COPY ./etc/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/runtime-config /etc/nginx/variamos
