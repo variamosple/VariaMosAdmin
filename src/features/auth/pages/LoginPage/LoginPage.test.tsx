@@ -441,7 +441,7 @@ describe("LoginPage Page Component", () => {
       }),
     );
 
-    mockQueryParams.set("redirectTo", "%2Fmy-target");
+    mockQueryParams.set("redirectTo", "/my-target");
     renderLoginPage();
 
     await waitFor(() => {
@@ -449,8 +449,16 @@ describe("LoginPage Page Component", () => {
     });
   });
 
-  // FRS-08: read once, a link encoded once keeps its own query
-  it("keeps a page to go back to that was encoded once", async () => {
+  // FRS-08: the address as AuthWrapper of the library writes it, read as the
+  // router reads it: decoded once, so that the page finds its own query again
+  it.each([
+    "https://h.example/app/#/projects/7?name=a%26b%3Dc",
+    "https://h.example/app/?rate=100%25",
+    "https://h.example/app/?next=https%3A%2F%2Fh.example%2F%3Fq%3D1",
+    // Encoded once too many: not decoded again, the admin API refuses it
+    // cspell:ignore Fapp
+    "https%3A%2F%2Fh.example%2Fapp%2F",
+  ])("registers the page %s as it was", async (page) => {
     let registered: string | null = null;
     server.use(
       http.post(apiTarget("/auth/redirects"), async ({ request }) => {
@@ -458,25 +466,35 @@ describe("LoginPage Page Component", () => {
         return HttpResponse.json({ errorCode: null });
       }),
     );
+    const written = new URLSearchParams({ redirectTo: page }).toString();
+    const read = new URLSearchParams(written).get("redirectTo") ?? "";
 
-    mockQueryParams.set("redirectTo", "https://h.example/app/?q=a%26b%3Dc");
+    mockQueryParams.set("redirectTo", read);
     renderLoginPage();
 
     await waitFor(() => {
-      expect(registered).toBe("https://h.example/app/?q=a%26b%3Dc");
+      expect(registered).toBe(page);
     });
   });
 
   // FRS-08: a lone "%" used to replace the page by "Something went wrong"
-  it("still shows the page when redirectTo cannot be decoded", () => {
-    mockQueryParams.set("redirectTo", "%");
+  it.each(["%", "%E0%A4%A", "http://[bad"])(
+    "still shows the page when redirectTo is badly formed: %s",
+    (value) => {
+      mockQueryParams.set("redirectTo", value);
 
-    renderLoginPage();
+      renderLoginPage();
 
-    expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
-  });
+      expect(screen.getByTestId("mock-login-form")).toBeInTheDocument();
+    },
+  );
 
-  it("does not keep a script address as the page to go back to", async () => {
+  it.each([
+    "javascript:alert(1)",
+    " JavaScript:alert(1)",
+    "data:text/html,<p>x</p>",
+    "http://[bad",
+  ])("does not keep %s as the page to go back to", async (value) => {
     const registered = vi.fn();
     server.use(
       http.post(apiTarget("/auth/redirects"), () => {
@@ -485,7 +503,7 @@ describe("LoginPage Page Component", () => {
       }),
     );
 
-    mockQueryParams.set("redirectTo", "javascript:alert(1)");
+    mockQueryParams.set("redirectTo", value);
     renderLoginPage();
 
     expect(

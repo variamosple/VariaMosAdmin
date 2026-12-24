@@ -19,7 +19,6 @@ import { getPendingSignIn } from "../../api/MfaRepository";
 import { GoogleLogin } from "../../components/GoogleLogin";
 import { LoginForm } from "../../components/LoginForm";
 import { MfaCodeForm } from "../../components/MfaCodeForm";
-import { redirectToOf } from "../../domain/Redirect";
 import { dismissSessionEnd } from "../../domain/SessionEnd";
 import { useLeaveWhenSignedIn } from "../../hooks/useLeaveWhenSignedIn";
 import { useSessionEndMessage } from "../../hooks/useSessionEnd";
@@ -143,8 +142,10 @@ const useSignInSteps = () => {
       return;
     }
 
-    // Only a web address is kept as the page to go back to
-    const redirectTo = redirectToOf(queryParams.get("redirectTo"));
+    // Only a web address is kept as the page to go back to. The query is
+    // decoded once, by URLSearchParams: every application encodes it once
+    // since variamos-components 0.16 (FRS-08)
+    const redirectTo = safeRedirectOf(queryParams.get("redirectTo"));
     if (redirectTo) {
       void registerRedirect(redirectTo).then();
     }

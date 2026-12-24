@@ -1,3 +1,5 @@
+// Fragment of an encoded address
+// cspell:ignore Aalert
 import { describe, expect, it } from "vitest";
 import { safeRedirectOf } from "./SafeRedirect";
 
@@ -19,8 +21,18 @@ describe("safeRedirectOf", () => {
     expect(safeRedirectOf("vbscript:x")).toBeUndefined();
   });
 
+  // Never decoded here: once decoded, the first would run its script. As it
+  // is, the browser reads both as paths of this site
+  it("gives back an encoded or badly encoded value as it is", () => {
+    expect(safeRedirectOf("javascript%3Aalert(1)")).toBe(
+      "javascript%3Aalert(1)",
+    );
+    expect(safeRedirectOf("%E0%A4%A")).toBe("%E0%A4%A");
+  });
+
   it("drops a missing or unreadable address", () => {
     expect(safeRedirectOf(undefined)).toBeUndefined();
+    expect(safeRedirectOf(null)).toBeUndefined();
     expect(safeRedirectOf("")).toBeUndefined();
     expect(safeRedirectOf("http://[bad")).toBeUndefined();
   });
