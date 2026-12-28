@@ -108,6 +108,17 @@ const ReplaceTo = () => {
   );
 };
 
+const ContextInspector = ({
+  seen,
+}: {
+  seen: (RouterContextProps | null)[];
+}) => {
+  seen.push(
+    useContext(RouterContext as React.Context<RouterContextProps | null>),
+  );
+  return null;
+};
+
 describe("RouterContext & RouterContextProvider", () => {
   const mockNavigate = vi.fn();
   const mockLocation = { pathname: "/current-page" };
@@ -306,5 +317,23 @@ describe("RouterContext & RouterContextProvider", () => {
       "variamosNavigate",
       expect.any(Function),
     );
+  });
+
+  it("keeps the same context value reference when router inputs do not change", () => {
+    const seen: (RouterContextProps | null)[] = [];
+
+    const { rerender } = render(
+      <RouterContextProvider>
+        <ContextInspector seen={seen} />
+      </RouterContextProvider>,
+    );
+    rerender(
+      <RouterContextProvider>
+        <ContextInspector seen={seen} />
+      </RouterContextProvider>,
+    );
+
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toBe(seen[1]);
   });
 });

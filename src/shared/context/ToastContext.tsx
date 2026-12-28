@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useState,
 } from "react";
 import { Toast, ToastContainer } from "react-bootstrap";
@@ -68,8 +69,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
+  const contextValue = useMemo(
+    () => ({ pushToast, removeToast }),
+    [pushToast, removeToast],
+  );
+
   return (
-    <ToastContext.Provider value={{ pushToast, removeToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
 
       <ToastContainer

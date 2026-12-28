@@ -1,4 +1,5 @@
 import { act, render, renderHook, screen } from "@testing-library/react";
+import { memo } from "react";
 import "@testing-library/jest-dom/vitest";
 import { ToastProvider, useToast } from "./ToastContext";
 
@@ -54,6 +55,12 @@ const Pusher = () => {
     </>
   );
 };
+
+const StableToastConsumer = memo(({ onRender }: { onRender: () => void }) => {
+  useToast();
+  onRender();
+  return null;
+});
 
 describe("ToastContext & useToast", () => {
   it("throws error when used outside ToastProvider", () => {
@@ -173,5 +180,20 @@ describe("ToastContext & useToast", () => {
     });
 
     expect(first).not.toBe(second);
+  });
+
+  it("keeps the context value stable when toasts change", () => {
+    const renders = vi.fn();
+
+    render(
+      <ToastProvider>
+        <Pusher />
+        <StableToastConsumer onRender={renders} />
+      </ToastProvider>,
+    );
+
+    expect(renders).toHaveBeenCalledTimes(1);
+    act(() => screen.getByText("Error").click());
+    expect(renders).toHaveBeenCalledTimes(1);
   });
 });

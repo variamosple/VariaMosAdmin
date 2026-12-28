@@ -94,16 +94,19 @@ export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
     return () => Events.unsubscribe("variamosNavigate", eventListener);
   }, [navigateTo]);
 
+  const contextValue = useMemo(
+    () => ({
+      params,
+      queryParams: searchParams,
+      pathname: location.pathname,
+      navigate: navigateTo,
+      basePath: pathname,
+    }),
+    [params, searchParams, location.pathname, navigateTo, pathname],
+  );
+
   return (
-    <RouterContext.Provider
-      value={{
-        params,
-        queryParams: searchParams,
-        pathname: location.pathname,
-        navigate: navigateTo,
-        basePath: pathname,
-      }}
-    >
+    <RouterContext.Provider value={contextValue}>
       {children}
     </RouterContext.Provider>
   );
