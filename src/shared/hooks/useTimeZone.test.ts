@@ -1,8 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { ResponseModel } from "@variamosple/variamos-components";
 import * as PreferencesRepository from "@/shared/api/PreferencesRepository";
 import { browserTimeZone } from "@/shared/domain/TimeZone";
-import { useTimeZone } from "./useTimeZone";
+import { resetTimeZone, useTimeZone } from "./useTimeZone";
 
 const answer = (timeZone: string | null) => {
   const response = new ResponseModel<{ timeZone: string | null }>("t");
@@ -10,7 +10,11 @@ const answer = (timeZone: string | null) => {
   return response;
 };
 
-describe("useTimeZone (EV-115 lot C)", () => {
+describe("useTimeZone", () => {
+  beforeEach(() => {
+    resetTimeZone();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -21,7 +25,6 @@ describe("useTimeZone (EV-115 lot C)", () => {
     );
 
     const { result } = renderHook(() => useTimeZone());
-    // Not read yet: a page that asks in this zone waits (FEA-06)
     expect(result.current.isRead).toBe(false);
 
     await waitFor(() => expect(result.current.timeZone).toBe("America/Bogota"));
@@ -50,5 +53,63 @@ describe("useTimeZone (EV-115 lot C)", () => {
     expect(read).toHaveBeenCalledOnce();
     expect(result.current.timeZone).toBe(browserTimeZone());
     expect(result.current.chosen).toBeNull();
+  });
+
+  it("shares a single preference request across concurrent and subsequent mounts", async () => {
+    const read = vi
+      .spyOn(PreferencesRepository, "getMyPreferences")
+      .mockResolvedValue(answer("Europe/Paris"));
+
+    const first = renderHook(() => useTimeZone());
+    const second = renderHook(() => useTimeZone());
+
+    await waitFor(() => expect(first.result.current.isRead).toBe(true));
+    expect(second.result.current.timeZone).toBe("Europe/Paris");
+    expect(read).toHaveBeenCalledOnce();
+
+    // A later consumer receives the cached value immediately without refetching
+    const third = renderHook(() => useTimeZone());
+    expect(third.result.current.isRead).toBe(true);
+    expect(third.result.current.timeZone).toBe("Europe/Paris");
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("propagates setChosen updates to every subscribed consumer", async () => {
+    vi.spyOn(PreferencesRepository, "getMyPreferences").mockResolvedValue(
+      answer("Europe/Paris"),
+    );
+
+    const first = renderHook(() => useTimeZone());
+    const second = renderHook(() => useTimeZone());
+    await waitFor(() => expect(first.result.current.isRead).toBe(true));
+
+    act(() => {
+      first.result.current.setChosen("America/New_York");
+    });
+
+    expect(first.result.current.timeZone).toBe("America/New_York");
+    expect(second.result.current.timeZone).toBe("America/New_York");
+  });
+
+  it("retries reading preferences on a later mount after a failed read", async () => {
+    const read = vi
+      .spyOn(PreferencesRepository, "getMyPreferences")
+      .mockResolvedValueOnce(
+        new ResponseModel<{ timeZone: string | null }>("t").withError(
+          500,
+          "Temporary error",
+        ),
+      )
+      .mockResolvedValueOnce(answer("Asia/Tokyo"));
+
+    const first = renderHook(() => useTimeZone());
+    await waitFor(() => expect(first.result.current.isRead).toBe(true));
+    expect(first.result.current.chosen).toBeNull();
+
+    const second = renderHook(() => useTimeZone());
+    await waitFor(() =>
+      expect(second.result.current.timeZone).toBe("Asia/Tokyo"),
+    );
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

@@ -12,6 +12,7 @@ import type { MyAccount } from "@/features/user-management/domain/Entity/User";
 import type { UserRegistration } from "@/features/user-management/domain/Entity/UserRegistration";
 import { parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
+import { resetTimeZone } from "@/shared/hooks/useTimeZone";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import { countryOfTimeZone } from "../domain/DefaultCountry";
 import type { PasswordPolicy } from "../domain/PasswordPolicy";
@@ -56,7 +57,10 @@ export const getSessionInfo = (): Promise<
 
 export const requestLogout = (): Promise<ResponseModel<void>> => {
   return ADMIN_CLIENT.post("/auth/logout")
-    .then(() => new ResponseModel<void>())
+    .then(() => {
+      resetTimeZone();
+      return new ResponseModel<void>();
+    })
     .catch((error) =>
       toErrorResponse<void>(
         error,
@@ -167,7 +171,10 @@ export const updateUserPassword = (
  */
 export const requestSignOutEverywhere = (): Promise<ResponseModel<void>> => {
   return ADMIN_CLIENT.post("/auth/sign-out-everywhere")
-    .then(() => new ResponseModel<void>())
+    .then(() => {
+      resetTimeZone();
+      return new ResponseModel<void>();
+    })
     .catch((error) =>
       toErrorResponse<void>(
         error,
