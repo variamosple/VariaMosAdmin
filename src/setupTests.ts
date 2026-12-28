@@ -9,6 +9,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { createElement, type ReactNode } from "react";
 import { vi } from "vitest";
+import { resetTimeZone } from "./shared/hooks/useTimeZone";
 import { server } from "./shared/tests/mocks/server";
 
 Object.defineProperty(globalThis, "TextEncoder", {
@@ -137,6 +138,7 @@ window.getComputedStyle = function (elt, ...args) {
 // A request with no handler fails the test: it would reach the network
 // (TST-FRONT-06). A test that expects one declares it with server.use.
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => resetTimeZone());
 afterEach(() => server.resetHandlers());
 
 // A React warning fails the test (TST-FRONT-05): an update outside act(), an
