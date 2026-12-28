@@ -27,12 +27,20 @@ vi.mock("@/shared/layouts/SignInLayout", async () => ({
 
 // Mock Pages
 vi.mock("@/features/auth", async () => ({
-  ForgotPasswordPage: () => <div>ForgotPasswordPage</div>,
   LoginPage: () => <div>LoginPage</div>,
   DefaultCountry: () => null,
   MfaInvitationBanner: () => null,
+}));
+vi.mock("@/features/auth/pages/ForgotPasswordPage", async () => ({
+  ForgotPasswordPage: () => <div>ForgotPasswordPage</div>,
+}));
+vi.mock("@/features/auth/pages/MyAccountPage", async () => ({
   MyAccountPage: () => <div>MyAccountPage</div>,
+}));
+vi.mock("@/features/auth/pages/ResetPasswordPage", async () => ({
   ResetPasswordPage: () => <div>ResetPasswordPage</div>,
+}));
+vi.mock("@/features/auth/pages/SignUpPage", async () => ({
   SignUpPage: () => <div>SignUpPage</div>,
 }));
 vi.mock("@/features/home", async () => ({

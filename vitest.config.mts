@@ -47,7 +47,6 @@ export default defineConfig({
         "**/*.test.{ts,tsx}",
         "src/setupTests.ts",
         "src/index.tsx",
-        "src/reportWebVitals.ts",
         "src/shared/tests/**",
       ],
       // Just under the measure of 2026-10-23 (82.89 / 68.1 / 76.86 / 83.33).

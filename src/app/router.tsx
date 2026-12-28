@@ -13,12 +13,8 @@ import {
 } from "react-router-dom";
 import {
   DefaultCountry,
-  ForgotPasswordPage,
   LoginPage,
   MfaInvitationBanner,
-  MyAccountPage,
-  ResetPasswordPage,
-  SignUpPage,
 } from "@/features/auth";
 import { LeaveGuard } from "@/shared/components/LeaveGuard";
 import { NotFound } from "@/shared/components/NotFound";
@@ -28,13 +24,29 @@ import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { MainLayout } from "@/shared/layouts/MainLayout";
 import { SignInLayout } from "@/shared/layouts/SignInLayout";
 
-// Each page behind the sign-in loads on its first visit, in its own file, so
-// the sign-in page does not download them all (T-30). The sign-in pages stay
-// in the first file: the application already imports their feature.
+// Each page behind the sign-in and secondary auth flows loads on its first
+// visit, in its own chunk, so the sign-in screen only downloads what it needs.
 const lazyPage = <M,>(
   load: () => Promise<M>,
   pick: (module: M) => ComponentType,
 ) => lazy(() => load().then((module) => ({ default: pick(module) })));
+
+const ForgotPasswordPage = lazyPage(
+  () => import("@/features/auth/pages/ForgotPasswordPage"),
+  (m) => m.ForgotPasswordPage,
+);
+const MyAccountPage = lazyPage(
+  () => import("@/features/auth/pages/MyAccountPage"),
+  (m) => m.MyAccountPage,
+);
+const ResetPasswordPage = lazyPage(
+  () => import("@/features/auth/pages/ResetPasswordPage"),
+  (m) => m.ResetPasswordPage,
+);
+const SignUpPage = lazyPage(
+  () => import("@/features/auth/pages/SignUpPage"),
+  (m) => m.SignUpPage,
+);
 
 const JournalPage = lazyPage(
   () => import("@/features/activity-journal"),
@@ -398,7 +410,9 @@ export const ROUTES: RouteObject[] = [
     path: "/forgot-password",
     element: (
       <SignInLayout>
-        <ForgotPasswordPage />
+        <Suspense fallback={<PageLoading />}>
+          <ForgotPasswordPage />
+        </Suspense>
       </SignInLayout>
     ),
   },
@@ -406,7 +420,9 @@ export const ROUTES: RouteObject[] = [
     path: "/reset-password",
     element: (
       <SignInLayout>
-        <ResetPasswordPage />
+        <Suspense fallback={<PageLoading />}>
+          <ResetPasswordPage />
+        </Suspense>
       </SignInLayout>
     ),
   },
@@ -415,7 +431,9 @@ export const ROUTES: RouteObject[] = [
     path: "/sign-up",
     element: (
       <SignInLayout>
-        <SignUpPage />
+        <Suspense fallback={<PageLoading />}>
+          <SignUpPage />
+        </Suspense>
       </SignInLayout>
     ),
   },
