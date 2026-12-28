@@ -10,8 +10,7 @@ import { ADMIN, json, mockSignedIn, mockSignedOut } from "../helpers/session";
 
 const ROLE_PAGE = "http://localhost:3000/#/roles/10";
 
-const paged = <T>(data: T[]) =>
-  json({ data, totalItems: data.length, totalPages: 1, currentPage: 1 });
+const paged = <T>(data: T[]) => json({ data, totalCount: data.length });
 
 const mockRolePage = async (page: Page) => {
   await mockSignedIn(page, [

@@ -27,9 +27,7 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
           contentType: "application/json",
           body: JSON.stringify({
             data: mockPermissions,
-            totalItems: 3,
-            totalPages: 1,
-            currentPage: 1,
+            totalCount: 3,
           }),
         });
       });
@@ -52,9 +50,7 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
           contentType: "application/json",
           body: JSON.stringify({
             data: [mockPermissions[1]],
-            totalItems: 1,
-            totalPages: 1,
-            currentPage: 1,
+            totalCount: 1,
           }),
         });
       });
@@ -80,9 +76,7 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
               { id: 10, name: "Administrator" },
               { id: 11, name: "Developer" },
             ],
-            totalItems: 2,
-            totalPages: 1,
-            currentPage: 1,
+            totalCount: 2,
           }),
         });
       });
@@ -147,9 +141,7 @@ test.describe("Role & Permission Management - Mocked Flows", () => {
               { id: 10, name: "Administrator", nameValid: true },
               { id: 17, name: "Student_x", nameValid: false },
             ],
-            totalItems: 2,
-            totalPages: 1,
-            currentPage: 1,
+            totalCount: 2,
           }),
         });
       });

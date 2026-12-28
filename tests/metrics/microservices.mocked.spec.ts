@@ -76,9 +76,7 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: mockMicroservices,
-          totalItems: 2,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 2,
         }),
       });
     });
@@ -255,9 +253,7 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: mockMicroservices,
-          totalItems: 2,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 2,
         }),
       });
     });
@@ -286,9 +282,7 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: mockMicroservices,
-          totalItems: 2,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 2,
         }),
       });
     });

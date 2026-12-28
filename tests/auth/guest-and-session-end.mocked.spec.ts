@@ -64,9 +64,7 @@ test.describe("Session end and guest secret (variamos-components 0.15.0)", () =>
       route.fulfill(
         json({
           data: [{ id: 10, name: "Administrator" }],
-          totalItems: 1,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 1,
         }),
       ),
     );
