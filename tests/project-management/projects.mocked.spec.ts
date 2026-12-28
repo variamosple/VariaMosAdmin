@@ -53,9 +53,7 @@ test.describe("Project Management - Mocked Flows", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: mockProjects,
-          totalItems: 2,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 2,
         }),
       });
     });
@@ -101,9 +99,7 @@ test.describe("Project Management - Mocked Flows", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: [mockProjects[1]],
-          totalItems: 1,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 1,
         }),
       });
     });

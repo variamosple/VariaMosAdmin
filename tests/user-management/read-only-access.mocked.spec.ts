@@ -17,8 +17,7 @@ const JOHN = {
   lastLogin: "2026-07-23T15:00:00Z",
 };
 
-const page1 = <T>(data: T[]) =>
-  json({ data, totalItems: data.length, totalPages: 1, currentPage: 1 });
+const page1 = <T>(data: T[]) => json({ data, totalCount: data.length });
 
 /** Answers the reads of the account details page for John Doe. */
 const mockAccountDetails = async (page: Page) => {

@@ -47,9 +47,7 @@ const mockAdmin = async (page: Page, state: { current: AdminState }) => {
     route.fulfill(
       json({
         data: [{ id: 10, name: "Administrator" }],
-        totalItems: 1,
-        totalPages: 1,
-        currentPage: 1,
+        totalCount: 1,
       }),
     ),
   );

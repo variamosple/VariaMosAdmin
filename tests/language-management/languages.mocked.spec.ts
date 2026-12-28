@@ -44,9 +44,7 @@ test.describe("Language Management - Mocked Flows", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: mockLanguages,
-          totalItems: 2,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 2,
         }),
       });
     });
@@ -81,9 +79,7 @@ test.describe("Language Management - Mocked Flows", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: [mockLanguages[0]],
-          totalItems: 1,
-          totalPages: 1,
-          currentPage: 1,
+          totalCount: 1,
         }),
       });
     });
