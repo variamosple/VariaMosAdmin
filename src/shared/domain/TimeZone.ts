@@ -5,7 +5,9 @@
  */
 
 const MINUTE_MS = 60_000;
-const HALF_DAY_MS = 12 * 60 * MINUTE_MS;
+// ±24 h brackets both DST offsets even for time zones with |offset| > 12 h
+// (such as Pacific/Auckland UTC+13 or Pacific/Chatham UTC+13:45)
+const FULL_DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** The time zone of the browser, or UTC if it gives none. */
 export const browserTimeZone = (): string =>
@@ -140,8 +142,8 @@ export const instantsOfInput = (input: string, zone: string): TypedTime => {
   // The offsets on both sides of the typed time; a change of offset
   // between them is a change of clocks
   const offsets = new Set([
-    offsetMinutes(new Date(wallMs - HALF_DAY_MS), zone),
-    offsetMinutes(new Date(wallMs + HALF_DAY_MS), zone),
+    offsetMinutes(new Date(wallMs - FULL_DAY_MS), zone),
+    offsetMinutes(new Date(wallMs + FULL_DAY_MS), zone),
   ]);
   const instants = [...offsets]
     .map((offset) => new Date(wallMs - offset * MINUTE_MS))

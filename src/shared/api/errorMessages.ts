@@ -37,9 +37,12 @@ const EXPECTED_ERROR_MESSAGES: Record<
   UNAUTHORIZED_ACCESS: "Please sign in to continue.",
   FORBIDDEN: "You do not have permission to do this.",
   DUPLICATE_ENTITY: "This item already exists.",
+  CONFLICT:
+    "This action conflicts with the current state. Refresh and try again.",
   MFA_REQUIRED: "Enter the code from your authenticator app.",
   TOO_MANY_REQUESTS: "Too many attempts. Please wait a moment and try again.",
   UNAVAILABLE: "This feature is not available right now.",
+  NOT_IMPLEMENTED: "This feature is not supported on this server.",
   PASSWORD_REUSED: "The new password must be different from the current one.",
 };
 
@@ -50,9 +53,10 @@ const CODE_OF_STATUS: Record<number, keyof typeof EXPECTED_ERROR_MESSAGES> = {
   401: ErrorCodes.UNAUTHORIZED_ACCESS,
   403: ErrorCodes.FORBIDDEN,
   404: ErrorCodes.ENTITY_NOT_FOUND,
-  409: ErrorCodes.DUPLICATE_ENTITY,
+  409: ErrorCodes.CONFLICT,
   422: ErrorCodes.INVALID_INPUT,
   429: ErrorCodes.TOO_MANY_REQUESTS,
+  501: ErrorCodes.NOT_IMPLEMENTED,
 };
 
 // A status no error code of the admin API stands for
@@ -76,6 +80,9 @@ export const errorMessageOf = (
 ): string => {
   if (isExpectedCode(errorCode)) {
     return apiMessage || EXPECTED_ERROR_MESSAGES[errorCode];
+  }
+  if (status === 501) {
+    return apiMessage || EXPECTED_ERROR_MESSAGES.NOT_IMPLEMENTED;
   }
   if (status >= 500 || errorCode === ErrorCodes.SYSTEM_ERROR) {
     return SYSTEM_ERROR_MESSAGE;

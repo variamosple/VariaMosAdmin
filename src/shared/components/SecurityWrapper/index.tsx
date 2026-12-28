@@ -1,5 +1,5 @@
 import { useSession } from "@variamosple/variamos-components";
-import { type FC, useEffect } from "react";
+import { type FC, useEffect, useRef } from "react";
 import {
   ADMIN_CLIENT,
   LANGUAGES_CLIENT,
@@ -12,22 +12,28 @@ export interface SecurityWrapperProps {
 }
 
 /**
- * Reads the 401 of every service of the private pages: the session is
- * checked, and only the answer of the admin decides whether the page goes
- * to the sign-in page; a page with unsaved input is never left (TRV-65).
+ * Installs read-only mutation blocking and 401 session-check retry interceptors
+ * across all API clients used on private pages.
  */
 export const SecurityWrapper: FC<SecurityWrapperProps> = ({ children }) => {
-  const { checkSession } = useSession();
+  const { checkSession, isReadOnly } = useSession();
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
 
   useEffect(() => {
+    const readOnlyNow = () => isReadOnlyRef.current;
     const watched = [ADMIN_CLIENT, PROJECTS_CLIENT, LANGUAGES_CLIENT].map(
       (client) =>
-        [client, setupAxiosInterceptors(client, checkSession)] as const,
+        [
+          client,
+          setupAxiosInterceptors(client, checkSession, readOnlyNow),
+        ] as const,
     );
 
     return () => {
-      for (const [client, interceptorId] of watched) {
-        client.interceptors.response.eject(interceptorId);
+      for (const [client, { requestId, responseId }] of watched) {
+        client.interceptors.request.eject(requestId);
+        client.interceptors.response.eject(responseId);
       }
     };
   }, [checkSession]);

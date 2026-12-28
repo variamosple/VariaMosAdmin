@@ -108,4 +108,19 @@ describe("tolerant bug statuses", () => {
     expect(read?.reporterEmail).toBeUndefined();
     expect(read?.reporterEmailValid).toBe(false);
   });
+
+  it("accepts a bug whose creator has a null email without failing the list", () => {
+    const [read] = bugsSchema.parse([
+      {
+        ...bug,
+        createdBy: { id: "u-1", name: "Alice", email: null },
+      },
+    ]);
+
+    expect(read?.createdBy).toEqual({
+      id: "u-1",
+      name: "Alice",
+      email: undefined,
+    });
+  });
 });

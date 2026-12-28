@@ -292,11 +292,27 @@ const useTypedChange = (config?: Configuration, change?: ScheduledChange) => {
       setDueInput(input);
       setPick(0);
     },
-    // Switching keeps the instant and shows it in the other time zone
+    // Switching keeps the exact instant, preserving which occurrence of an
+    // ambiguous DST hour is selected in the target time zone
     switchZone: (zone: string) => {
-      if ("instant" in due) setDueInput(inputOf(due.instant, zone));
+      if ("instant" in due) {
+        const nextInput = inputOf(due.instant, zone);
+        const nextTyped = instantsOfInput(nextInput, zone);
+        const nextPick =
+          nextTyped.kind === "ambiguous"
+            ? Math.max(
+                0,
+                nextTyped.instants.findIndex(
+                  (instant) => instant.getTime() === due.instant.getTime(),
+                ),
+              )
+            : 0;
+        setDueInput(nextInput);
+        setPick(nextPick);
+      } else {
+        setPick(0);
+      }
       setInputZone(zone);
-      setPick(0);
     },
   };
 };

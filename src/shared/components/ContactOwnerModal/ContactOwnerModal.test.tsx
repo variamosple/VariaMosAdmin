@@ -119,6 +119,37 @@ describe("ContactOwnerModal - Behavior & Anti-Fragile Tests", () => {
     expect(onCloseMock).toHaveBeenCalledOnce();
   });
 
+  it("encodes query and delimiter characters in owner email addresses", () => {
+    render(
+      <ContactOwnerModal
+        show={true}
+        onClose={vi.fn()}
+        owners={[
+          {
+            id: 1,
+            name: "Injected",
+            email: " attacker@example.com?bcc=evil@example.com&body=override ",
+          },
+          { id: 2, name: "Normal", email: "alice@variamos.org" },
+        ]}
+        entityName="FeatureIDE"
+        entityType="Language"
+      />,
+    );
+
+    const href =
+      screen.getByRole("link", { name: /Send Email/i }).getAttribute("href") ??
+      "";
+    const [recipientPart] = href.split("?");
+    const expectedInjected = encodeURIComponent(
+      "attacker@example.com?bcc=evil@example.com&body=override",
+    ).replaceAll("%40", "@");
+    expect(recipientPart).toBe(`mailto:${expectedInjected},alice@variamos.org`);
+    expect(recipientPart).not.toContain("&");
+    expect(recipientPart).toContain("%3F");
+    expect(recipientPart).toContain("%26");
+  });
+
   describe("closing (UX-08)", () => {
     const renderOpen = (onClose: () => void) =>
       render(

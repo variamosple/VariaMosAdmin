@@ -189,7 +189,11 @@ describe("RouterContext & RouterContextProvider", () => {
     );
 
     await user.click(screen.getByTestId("navigate-absolute"));
-    expect(window.open).toHaveBeenCalledWith("https://google.com", "_blank");
+    expect(window.open).toHaveBeenCalledWith(
+      "https://google.com/",
+      "_blank",
+      "noopener,noreferrer",
+    );
   });
 
   // The menu sends the admin addresses from the base path (getBasePath is
@@ -244,6 +248,23 @@ describe("RouterContext & RouterContextProvider", () => {
     render(
       <RouterContextProvider>
         <NavigateTo url={url} />
+      </RouterContextProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Go" }));
+
+    expect(window.open).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("Navigation refused: not a web address");
+    warn.mockRestore();
+  });
+
+  it("refuses a malformed http URL before calling window.open", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(
+      <RouterContextProvider>
+        <NavigateTo url="https://[invalid-host" />
       </RouterContextProvider>,
     );
 

@@ -315,4 +315,24 @@ describe("useConfigurationList Hook Tests", () => {
     expect(result.current.saveFailures).toEqual({});
     expect(result.current.isDirty).toBe(false);
   });
+
+  it("exposes loadError when querying configurations fails and clears it on retry", async () => {
+    queryConfigurationsSpy.mockResolvedValueOnce(
+      new ResponseModel<Configuration[]>("error").withError(
+        503,
+        "Service unavailable.",
+      ),
+    );
+    const { result } = renderHook(() => useConfigurationList());
+
+    await waitFor(() => {
+      expect(result.current.loadError).toBe("Service unavailable.");
+    });
+    expect(result.current.configurations).toEqual([]);
+
+    await act(() => result.current.refresh());
+
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.configurations).toHaveLength(2);
+  });
 });

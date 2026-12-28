@@ -111,13 +111,16 @@ const SearchField: FC<{
 interface CategoryTabsProps {
   configurations: Configuration[];
   isLoading: boolean;
+  loadError: string | null;
+  onRetry: () => void;
   searchTerm: string;
   context: ConfigurationRowContext;
 }
 
 // One tab per category found in the configurations
 const CategoryTabs: FC<CategoryTabsProps> = (props) => {
-  const { configurations, isLoading, searchTerm, context } = props;
+  const { configurations, isLoading, loadError, onRetry, searchTerm, context } =
+    props;
   const categoryTabsId = useId();
   const [activeTab, setActiveTab] = useState<string>("general");
   const categories = useMemo(
@@ -138,12 +141,28 @@ const CategoryTabs: FC<CategoryTabsProps> = (props) => {
     : categories[0]?.key;
 
   if (categories.length === 0) {
-    return isLoading ? (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <div className="mt-2 text-muted">Loading settings...</div>
-      </div>
-    ) : (
+    if (isLoading) {
+      return (
+        <div className="text-center py-5">
+          <Spinner animation="border" variant="primary" />
+          <div className="mt-2 text-muted">Loading settings...</div>
+        </div>
+      );
+    }
+    if (loadError) {
+      return (
+        <Alert
+          variant="danger"
+          className="d-flex align-items-center justify-content-between gap-2"
+        >
+          <span>{loadError}</span>
+          <Button size="sm" variant="outline-danger" onClick={onRetry}>
+            Retry
+          </Button>
+        </Alert>
+      );
+    }
+    return (
       <div className="text-center py-4 text-muted bg-light rounded border">
         No configurations found.
       </div>
@@ -344,6 +363,8 @@ const ConfigurationListPageComponent: FC = () => {
       <CategoryTabs
         configurations={configurations}
         isLoading={isLoading}
+        loadError={list.loadError}
+        onRetry={() => void list.refresh()}
         searchTerm={searchTerm}
         context={context}
       />

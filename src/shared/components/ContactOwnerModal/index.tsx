@@ -51,11 +51,13 @@ const ContactOwnerModalDialog: FC<ContactOwnerModalProps> = ({
     onClose: close,
   });
 
-  const hasEmail = (owner: Owner) =>
+  const hasEmail = (owner: Owner): owner is Owner & { email: string } =>
     typeof owner.email === "string" && owner.email.trim() !== "";
+  const encodeMailtoRecipient = (email: string) =>
+    encodeURIComponent(email.trim()).replaceAll("%40", "@");
   const emailList = owners
     .filter(hasEmail)
-    .map((owner) => owner.email)
+    .map((owner) => encodeMailtoRecipient(owner.email))
     .join(",");
   const ownersWithoutEmail = owners
     .filter((owner) => !hasEmail(owner))

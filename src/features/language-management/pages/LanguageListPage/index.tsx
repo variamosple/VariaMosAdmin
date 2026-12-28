@@ -11,53 +11,15 @@ import { LanguageSearchForm } from "../../components/LanguageSearchForm";
 import { LanguageStatus } from "../../domain/Entity/Language";
 import { useLanguageList } from "../../hooks/useLanguageList";
 
-const LanguageListPageComponent: FC = () => {
-  usePageTitle("Languages");
-  const list = useLanguageList();
-  // Every change of a language needs admin::languages::update (FEB-04)
-  const canUpdate = useCan()("admin::languages::update");
+type LanguageListState = ReturnType<typeof useLanguageList>;
+
+const LanguageConfirmationModals: FC<{ list: LanguageListState }> = ({
+  list,
+}) => {
   const { toDeleteLanguage, toToggleLanguage } = list;
 
   return (
-    <Container fluid="sm" className="my-2">
-      <h1 className="mb-0">Languages list</h1>
-      <hr />
-
-      <LanguageFormModal
-        defaultValue={list.toEditLanguage}
-        modalTitle="Edit a Language"
-        showModal={list.showEdit}
-        onClose={() => list.setShowEdit(false)}
-        onLanguageSubmit={list.performEditLanguage}
-        submitText="Edit language"
-        isLoading={list.isEditing}
-      />
-
-      <LanguageSearchForm
-        // A new form when the address changes by itself (UX-26)
-        key={list.restoreKey}
-        defaultFilter={list.restoredFilter ?? undefined}
-        isLoading={list.isLoading}
-        onSearchReset={list.onSearchReset}
-        onSubmit={list.onSearchSubmit}
-      />
-
-      <LanguageList
-        items={list.languages}
-        state={list.listState}
-        totalPages={list.totalPages}
-        currentPage={list.currentPage}
-        onPageChange={list.onPageChange}
-        onLanguageEdit={canUpdate ? list.onLanguageEdit : undefined}
-        onLanguageDelete={canUpdate ? list.onLanguageDelete : undefined}
-        onLanguageActivate={
-          canUpdate ? list.onLanguageActivateClick : undefined
-        }
-        onLanguageDeactivate={
-          canUpdate ? list.onLanguageDeactivateClick : undefined
-        }
-      />
-
+    <>
       <ConfirmationModal
         show={list.showDelete}
         title="Delete language"
@@ -119,6 +81,57 @@ const LanguageListPageComponent: FC = () => {
           list.setShowDeactivateConfirm(false);
         }}
       />
+    </>
+  );
+};
+
+const LanguageListPageComponent: FC = () => {
+  usePageTitle("Languages");
+  const list = useLanguageList();
+  const canUpdate = useCan()("admin::languages::update");
+  const canDelete = useCan()("admin::languages::delete");
+
+  return (
+    <Container fluid="sm" className="my-2">
+      <h1 className="mb-0">Languages list</h1>
+      <hr />
+
+      <LanguageFormModal
+        defaultValue={list.toEditLanguage}
+        modalTitle="Edit a Language"
+        showModal={list.showEdit}
+        onClose={() => list.setShowEdit(false)}
+        onLanguageSubmit={list.performEditLanguage}
+        submitText="Edit language"
+        isLoading={list.isEditing}
+      />
+
+      <LanguageSearchForm
+        // A new form when the address changes by itself
+        key={list.restoreKey}
+        defaultFilter={list.restoredFilter ?? undefined}
+        isLoading={list.isLoading}
+        onSearchReset={list.onSearchReset}
+        onSubmit={list.onSearchSubmit}
+      />
+
+      <LanguageList
+        items={list.languages}
+        state={list.listState}
+        totalPages={list.totalPages}
+        currentPage={list.currentPage}
+        onPageChange={list.onPageChange}
+        onLanguageEdit={canUpdate ? list.onLanguageEdit : undefined}
+        onLanguageDelete={canDelete ? list.onLanguageDelete : undefined}
+        onLanguageActivate={
+          canUpdate ? list.onLanguageActivateClick : undefined
+        }
+        onLanguageDeactivate={
+          canUpdate ? list.onLanguageDeactivateClick : undefined
+        }
+      />
+
+      <LanguageConfirmationModals list={list} />
     </Container>
   );
 };

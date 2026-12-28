@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -48,7 +49,10 @@ export const rescheduleChange = (
   value: ConfigurationValue,
   dueAt: string,
 ): Promise<ResponseModel<ScheduledChange>> =>
-  ADMIN_CLIENT.put(`${ROUTE}/${id}`, { value, dueAt })
+  ADMIN_CLIENT.put(apiPath`/v1/configurations/scheduled-changes/${id}`, {
+    value,
+    dueAt,
+  })
     .then((response) =>
       parseResponse(
         scheduledChangeSchema,
@@ -63,7 +67,7 @@ export const rescheduleChange = (
 export const cancelScheduledChange = (
   id: number,
 ): Promise<ResponseModel<ScheduledChange>> =>
-  ADMIN_CLIENT.post(`${ROUTE}/${id}/cancel`)
+  ADMIN_CLIENT.post(apiPath`/v1/configurations/scheduled-changes/${id}/cancel`)
     .then((response) =>
       parseResponse(
         scheduledChangeSchema,

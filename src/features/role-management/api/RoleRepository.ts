@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { MAX_PAGE_SIZE } from "@/shared/domain/Entity/PagedModel";
@@ -36,7 +37,7 @@ export const createRole = (request: Role): Promise<ResponseModel<Role>> => {
 export const deleteRole = (roleId: number): Promise<ResponseModel<void>> => {
   const failure =
     "Error when trying to delete the role, please try again later.";
-  return ADMIN_CLIENT.delete(`/v1/roles/${roleId}`)
+  return ADMIN_CLIENT.delete(apiPath`/v1/roles/${roleId}`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -45,14 +46,14 @@ export const queryRoleById = (
   roleId: number,
 ): Promise<ResponseModel<Role | null>> => {
   const failure = `Error when trying to query the role with id: ${roleId}, please try again later.`;
-  return ADMIN_CLIENT.get(`/v1/roles/${roleId}`)
+  return ADMIN_CLIENT.get(apiPath`/v1/roles/${roleId}`)
     .then((response) => parseResponse(foundRoleSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
 
 export const updateRole = (request: Role): Promise<ResponseModel<Role>> => {
   const failure = `Error when trying to update the role with id: ${request.id}, please try again later.`;
-  return ADMIN_CLIENT.put(`/v1/roles/${request.id}`, request)
+  return ADMIN_CLIENT.put(apiPath`/v1/roles/${request.id ?? ""}`, request)
     .then((response) => parseResponse(roleSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

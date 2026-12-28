@@ -2,56 +2,81 @@ import { render, screen } from "@testing-library/react";
 import * as AxiosConfig from "@/shared/infrastructure/AxiosConfig";
 import { SecurityWrapper } from "./index";
 
-// checkSession() resolves to whether the session holds (components 0.16)
 const mockCheckSession = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+const sessionState = vi.hoisted(() => ({ isReadOnly: false }));
+
 vi.mock("@variamosple/variamos-components", () => ({
   hasUnsavedInput: () => false,
-  useSession: () => ({ checkSession: mockCheckSession }),
+  useSession: () => ({
+    checkSession: mockCheckSession,
+    isReadOnly: sessionState.isReadOnly,
+  }),
 }));
 
 describe("SecurityWrapper Component", () => {
   let setupSpy: import("vitest").MockInstance;
 
   beforeEach(() => {
+    sessionState.isReadOnly = false;
     setupSpy = vi
       .spyOn(AxiosConfig, "setupAxiosInterceptors")
-      .mockReturnValue(999);
+      .mockReturnValue({ requestId: 101, responseId: 999 });
   });
 
   afterEach(() => {
     setupSpy.mockRestore();
   });
 
-  it("renders children and sets up/ejects interceptors during lifecycle", () => {
-    const { unmount } = render(
+  it("renders children, forwards read-only state and ejects both interceptors on unmount", () => {
+    const { rerender, unmount } = render(
       <SecurityWrapper>
         <div data-testid="child">Protected Content</div>
       </SecurityWrapper>,
     );
 
-    // Verify it renders children
     expect(screen.getByTestId("child").textContent).toBe("Protected Content");
 
-    // Every service reads its 401 the same way: the session is checked
     for (const client of [
       AxiosConfig.ADMIN_CLIENT,
       AxiosConfig.PROJECTS_CLIENT,
       AxiosConfig.LANGUAGES_CLIENT,
     ]) {
-      expect(setupSpy).toHaveBeenCalledWith(client, mockCheckSession);
+      expect(setupSpy).toHaveBeenCalledWith(
+        client,
+        mockCheckSession,
+        expect.any(Function),
+      );
     }
 
-    const ejectSpies = [
+    const isReadOnlyCallback = setupSpy.mock.calls[0]?.[2] as () => boolean;
+    expect(isReadOnlyCallback()).toBe(false);
+
+    sessionState.isReadOnly = true;
+    rerender(
+      <SecurityWrapper>
+        <div data-testid="child">Protected Content</div>
+      </SecurityWrapper>,
+    );
+    expect(isReadOnlyCallback()).toBe(true);
+
+    const requestEjectSpies = [
+      AxiosConfig.ADMIN_CLIENT,
+      AxiosConfig.PROJECTS_CLIENT,
+      AxiosConfig.LANGUAGES_CLIENT,
+    ].map((client) => vi.spyOn(client.interceptors.request, "eject"));
+
+    const responseEjectSpies = [
       AxiosConfig.ADMIN_CLIENT,
       AxiosConfig.PROJECTS_CLIENT,
       AxiosConfig.LANGUAGES_CLIENT,
     ].map((client) => vi.spyOn(client.interceptors.response, "eject"));
 
-    // Unmount to trigger cleanup
     unmount();
 
-    // Verify eject was called with mock interceptorId 999
-    for (const ejectSpy of ejectSpies) {
+    for (const ejectSpy of requestEjectSpies) {
+      expect(ejectSpy).toHaveBeenCalledWith(101);
+    }
+    for (const ejectSpy of responseEjectSpies) {
       expect(ejectSpy).toHaveBeenCalledWith(999);
     }
   });

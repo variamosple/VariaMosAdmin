@@ -78,10 +78,22 @@ const saveToastOf = ({ saved, failures }: SaveOutcome) => {
   };
 };
 
+const mergeKeptEdits = (
+  configs: Configuration[],
+  keptEdits: Record<string, ConfigurationValue>,
+): Configuration[] => {
+  const local: Configuration[] = JSON.parse(JSON.stringify(configs));
+  return local.map((config) => {
+    const kept = keptEdits[config.key];
+    return kept === undefined ? config : { ...config, value: kept };
+  });
+};
+
 export const useConfigurationList = () => {
   const [originalConfigs, setOriginalConfigs] = useState<Configuration[]>([]);
   const [localConfigs, setLocalConfigs] = useState<Configuration[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const { pushToast } = useToast();
 
@@ -96,24 +108,19 @@ export const useConfigurationList = () => {
   const loadData = useCallback(
     (keptEdits: Record<string, ConfigurationValue> = {}) => {
       setIsLoading(true);
+      setLoadError(null);
       return queryConfigurations()
         .then((response) => {
           if (!response.errorCode && response.data) {
             setOriginalConfigs(response.data);
-            // Deep clone configurations for local sandbox edits
-            const local: Configuration[] = JSON.parse(
-              JSON.stringify(response.data),
-            );
-            setLocalConfigs(
-              local.map((config) => {
-                const kept = keptEdits[config.key];
-                return kept === undefined ? config : { ...config, value: kept };
-              }),
-            );
+            setLocalConfigs(mergeKeptEdits(response.data, keptEdits));
           } else {
+            const message =
+              response.message ?? "Unable to load configurations.";
+            setLoadError(message);
             pushToast({
               title: "Configuration query error",
-              message: response.message ?? "An error occurred",
+              message,
               variant: "danger",
             });
           }
@@ -194,6 +201,7 @@ export const useConfigurationList = () => {
     configurations: localConfigs,
     originalConfigs,
     isLoading,
+    loadError,
     isUpdating,
     isDirty,
     modifiedKeys,

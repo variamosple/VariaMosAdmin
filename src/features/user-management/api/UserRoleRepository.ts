@@ -9,6 +9,7 @@ import type {
 } from "@/features/role-management/domain/Entity/Role";
 import type { UserRole } from "@/features/user-management/domain/Entity/UserRole";
 import type { UserRoleFilter } from "@/features/user-management/domain/Entity/UserRoleFilter";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -19,7 +20,7 @@ export const queryUserRoles = (
 ): Promise<ResponseModel<Role[]>> => {
   const failure =
     "Error when trying to query the user roles, please try again later.";
-  return ADMIN_CLIENT.get(`/v1/users/${filter.userId}/roles`, {
+  return ADMIN_CLIENT.get(apiPath`/v1/users/${filter.userId ?? ""}/roles`, {
     params: filter,
   })
     .then((response) => parseResponse(rolesSchema, response.data, failure))
@@ -31,7 +32,9 @@ export const queryUserRolesDetails = (
 ): Promise<ResponseModel<RoleDetails[]>> => {
   const failure =
     "Error when trying to query the user roles with details, please try again later.";
-  return ADMIN_CLIENT.get(`/v1/users/${filter.userId}/roles/details`)
+  return ADMIN_CLIENT.get(
+    apiPath`/v1/users/${filter.userId ?? ""}/roles/details`,
+  )
     .then((response) =>
       parseResponse(roleDetailsSchema, response.data, failure),
     )
@@ -43,7 +46,7 @@ export const createUserRole = (
 ): Promise<ResponseModel<UserRole>> => {
   const failure =
     "Error when trying to create the user and role association, please try again later.";
-  return ADMIN_CLIENT.post(`/v1/users/${request.userId}/roles`, request)
+  return ADMIN_CLIENT.post(apiPath`/v1/users/${request.userId}/roles`, request)
     .then((response) => parseResponse(userRoleSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -54,7 +57,7 @@ export const deleteUserRole = (
   const failure =
     "Error when trying to delete the user and role association, please try again later.";
   return ADMIN_CLIENT.delete(
-    `/v1/users/${request.userId}/roles/${request.roleId}`,
+    apiPath`/v1/users/${request.userId}/roles/${request.roleId}`,
   )
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));

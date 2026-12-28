@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -17,7 +18,7 @@ export const queryUsers = (
 
 export const queryUserById = (userId: string): Promise<ResponseModel<User>> => {
   const failure = `Error when trying to query the user with id: ${userId}, please try again later.`;
-  return ADMIN_CLIENT.get(`/v1/users/${userId}`)
+  return ADMIN_CLIENT.get(apiPath`/v1/users/${userId}`)
     .then((response) => parseResponse(userSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -25,7 +26,7 @@ export const queryUserById = (userId: string): Promise<ResponseModel<User>> => {
 export const disableUser = (userId: string): Promise<ResponseModel<void>> => {
   const failure = `Error when trying to disable the user with id: ${userId}, please try again later.`;
   // No data: an answer of another shape is an error (FEB-18)
-  return ADMIN_CLIENT.put(`/v1/users/${userId}/disable`)
+  return ADMIN_CLIENT.put(apiPath`/v1/users/${userId}/disable`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -33,7 +34,7 @@ export const disableUser = (userId: string): Promise<ResponseModel<void>> => {
 export const enableUser = (userId: string): Promise<ResponseModel<void>> => {
   const failure = `Error when trying to enable the user with id: ${userId}, please try again later.`;
   // No data: an answer of another shape is an error (FEB-18)
-  return ADMIN_CLIENT.put(`/v1/users/${userId}/enable`)
+  return ADMIN_CLIENT.put(apiPath`/v1/users/${userId}/enable`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -41,7 +42,7 @@ export const enableUser = (userId: string): Promise<ResponseModel<void>> => {
 export const deleteUser = (userId: string): Promise<ResponseModel<void>> => {
   const failure = `Error when trying to delete the user with id: ${userId}, please try again later.`;
   // No data: an answer of another shape is an error (FEB-18)
-  return ADMIN_CLIENT.delete(`/v1/users/${userId}`)
+  return ADMIN_CLIENT.delete(apiPath`/v1/users/${userId}`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -51,7 +52,7 @@ export const generateRecoveryLink = (
 ): Promise<ResponseModel<{ recoveryUrl: string }>> => {
   const failure =
     "Error when trying to generate recovery link, please try again later.";
-  return ADMIN_CLIENT.post(`/v1/users/${userId}/recovery-link`)
+  return ADMIN_CLIENT.post(apiPath`/v1/users/${userId}/recovery-link`)
     .then((response) =>
       parseResponse(recoveryLinkSchema, response.data, failure),
     )

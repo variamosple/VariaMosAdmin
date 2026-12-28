@@ -221,6 +221,34 @@ describe("ScheduleChangeModal (EV-115 lot B)", () => {
         ),
       );
     });
+
+    it("preserves the second occurrence of an ambiguous DST hour when switching from UTC to local zone", async () => {
+      const schedule = vi
+        .spyOn(ScheduledChangeRepository, "scheduleChange")
+        .mockResolvedValue(saved());
+      const { user } = renderModal(undefined, "Europe/Paris");
+
+      // 2027-10-31T01:30Z is the second occurrence of 02:30 in Europe/Paris (UTC+1)
+      await typeDue(user, "Apply on (UTC)", "2027-10-31T01:30");
+      await user.click(screen.getByRole("button", { name: "Paris" }));
+
+      expect(screen.getByLabelText("Apply on (Paris)")).toHaveValue(
+        "2027-10-31T02:30",
+      );
+      expect(
+        screen.getByLabelText("Second time, UTC+1 (2027-10-31 01:30 UTC)"),
+      ).toBeChecked();
+
+      await user.click(screen.getByRole("button", { name: "Schedule" }));
+
+      await waitFor(() =>
+        expect(schedule).toHaveBeenCalledWith(
+          "security.password.min_length",
+          8,
+          "2027-10-31T01:30:00.000Z",
+        ),
+      );
+    });
   });
 
   describe("closing (UX-08)", () => {
