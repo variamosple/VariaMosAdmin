@@ -52,6 +52,16 @@ describe("useLineBuffer hook", () => {
     expect(result.current.buffer).toBe(" line");
   });
 
+  it("keeps the end of an oversized line even when it ends with a newline", () => {
+    const { result } = renderHook(() => useLineBuffer(10));
+
+    act(() => {
+      result.current.addToBuffer("a\n1234567890123\n");
+    });
+
+    expect(result.current.buffer).toBe("567890123\n");
+  });
+
   it("keeps the end of the lines when a chunk without line break comes", () => {
     const { result } = renderHook(() => useLineBuffer(10));
 
@@ -87,7 +97,11 @@ describe("useLineBuffer hook", () => {
     const dropOneByOne = (buffer: string, maxSize: number) => {
       let updated = buffer;
       const lines = updated.split("\n");
-      while (updated.length > maxSize && lines.length > 1) {
+      while (
+        updated.length > maxSize &&
+        lines.length > 1 &&
+        !(lines.length === 2 && lines[1] === "")
+      ) {
         lines.shift();
         updated = lines.join("\n");
       }

@@ -14,7 +14,7 @@ export interface CommonFields {
 }
 
 const MINUTE_MS = 60_000;
-const HALF_DAY_MS = 12 * 60 * MINUTE_MS;
+const FULL_DAY_MS = 24 * 60 * MINUTE_MS;
 
 /**
  * The instant a time of the form means in the zone (FEA-16). An hour that
@@ -35,7 +35,7 @@ const instantOf = (
   // Read with the offset of before the gap, as a browser does: 02:30
   // skipped is 03:30 of the new offset
   const asUtc = new Date(`${value}:00Z`).getTime();
-  const before = offsetMinutes(new Date(asUtc - HALF_DAY_MS), zone);
+  const before = offsetMinutes(new Date(asUtc - FULL_DAY_MS), zone);
   return new Date(asUtc - before * MINUTE_MS);
 };
 

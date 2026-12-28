@@ -1,4 +1,4 @@
-// cspell:ignore Kolkata
+// cspell:ignore Kolkata Auckland Chatham
 import {
   browserTimeZone,
   cityOf,
@@ -80,6 +80,27 @@ describe("TimeZone (EV-115 lot C)", () => {
     expect(instantsOfInput("2026-10-25T02:30", "Europe/Paris")).toEqual({
       kind: "ambiguous",
       instants: [at("2026-10-25T00:30:00Z"), at("2026-10-25T01:30:00Z")],
+    });
+  });
+
+  it("handles DST transitions in zones beyond UTC+12 such as Pacific/Auckland and Pacific/Chatham", () => {
+    // Pacific/Auckland moves from UTC+13 to UTC+12 on 2026-04-05 at 03:00
+    expect(instantsOfInput("2026-04-05T02:30", "Pacific/Auckland")).toEqual({
+      kind: "ambiguous",
+      instants: [at("2026-04-04T13:30:00Z"), at("2026-04-04T14:30:00Z")],
+    });
+    // Pacific/Auckland skips 02:00..02:59 on 2026-09-27, while 03:30 is valid (UTC+13)
+    expect(instantsOfInput("2026-09-27T02:30", "Pacific/Auckland")).toEqual({
+      kind: "gap",
+    });
+    expect(instantsOfInput("2026-09-27T03:30", "Pacific/Auckland")).toEqual({
+      kind: "single",
+      instant: at("2026-09-26T14:30:00Z"),
+    });
+    // Pacific/Chatham moves from UTC+13:45 to UTC+12:45 on 2026-04-05 at 03:45
+    expect(instantsOfInput("2026-04-05T03:00", "Pacific/Chatham")).toEqual({
+      kind: "ambiguous",
+      instants: [at("2026-04-04T13:15:00Z"), at("2026-04-04T14:15:00Z")],
     });
   });
 

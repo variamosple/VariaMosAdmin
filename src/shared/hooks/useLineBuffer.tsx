@@ -16,13 +16,14 @@ export const useLineBuffer = (maxSize: number) => {
         // Drops the oldest whole lines until the rest fits: keeps what follows
         // the first line break that leaves at most maxSize characters, in one
         // pass instead of one split and join per dropped line. Without such a
-        // break (one line longer than the buffer), keeps the end of that line
-        // instead of emptying the view (FRS-24)
+        // break—or when the only matching break is a trailing newline at the
+        // very end of an oversized line—keeps the end of that line instead of
+        // emptying the view
         const cut = updatedBuffer.indexOf(
           "\n",
           updatedBuffer.length - maxSize - 1,
         );
-        return cut === -1
+        return cut === -1 || cut === updatedBuffer.length - 1
           ? updatedBuffer.slice(-maxSize)
           : updatedBuffer.slice(cut + 1);
       });

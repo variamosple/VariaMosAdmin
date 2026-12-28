@@ -543,6 +543,96 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
         screen.getByRole("button", { name: /Add parameter/i }),
       ).toBeEnabled();
     });
+
+    it("clears previous service parameters when switching to a service that fails to load", async () => {
+      const { rerender } = render(
+        <MicroServiceConfigModal
+          show={true}
+          serviceName="ms_admin"
+          displayName="Administration Service"
+          onHide={vi.fn()}
+        />,
+      );
+      expect(await screen.findByText("MAX_CONNECTIONS")).toBeInTheDocument();
+
+      failOnce();
+      rerender(
+        <MicroServiceConfigModal
+          show={true}
+          serviceName="ms_languages"
+          displayName="Languages Service"
+          onHide={vi.fn()}
+        />,
+      );
+
+      expect(
+        await screen.findByText(
+          "The parameters of this service cannot be read.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("MAX_CONNECTIONS")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Add parameter/i }),
+      ).toBeDisabled();
+    });
+
+    it("ignores stale responses from a previously selected service", async () => {
+      let resolveAdmin!: (
+        value: ResponseModel<MicroServiceConfigItem[]>,
+      ) => void;
+      const pendingAdmin = new Promise<ResponseModel<MicroServiceConfigItem[]>>(
+        (resolve) => {
+          resolveAdmin = resolve;
+        },
+      );
+      const languageConfigs: MicroServiceConfigItem[] = [
+        {
+          id: 99,
+          serviceName: "ms_languages",
+          key: "LANG_CACHE_TTL",
+          value: "60",
+          type: "number",
+          isSecret: false,
+          isReadOnly: false,
+        },
+      ];
+
+      vi.mocked(MicroServiceRepository.getMicroServiceConfigurations)
+        .mockReturnValueOnce(pendingAdmin)
+        .mockResolvedValueOnce(
+          new ResponseModel<MicroServiceConfigItem[]>().withData(
+            languageConfigs,
+          ),
+        );
+
+      const { rerender } = render(
+        <MicroServiceConfigModal
+          show={true}
+          serviceName="ms_admin"
+          displayName="Administration Service"
+          onHide={vi.fn()}
+        />,
+      );
+
+      rerender(
+        <MicroServiceConfigModal
+          show={true}
+          serviceName="ms_languages"
+          displayName="Languages Service"
+          onHide={vi.fn()}
+        />,
+      );
+
+      expect(await screen.findByText("LANG_CACHE_TTL")).toBeInTheDocument();
+
+      resolveAdmin(
+        new ResponseModel<MicroServiceConfigItem[]>().withData(defaultConfigs),
+      );
+      await Promise.resolve();
+
+      expect(screen.getByText("LANG_CACHE_TTL")).toBeInTheDocument();
+      expect(screen.queryByText("MAX_CONNECTIONS")).not.toBeInTheDocument();
+    });
   });
 
   // FEA-19: the same route wrote over the existing value
