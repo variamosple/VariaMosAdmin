@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -98,7 +99,7 @@ export const updateBugStatus = (
     githubRepo,
     component,
   } = change;
-  return ADMIN_CLIENT.post(`/bugs/${bugId}/status`, {
+  return ADMIN_CLIENT.post(apiPath`/bugs/${bugId}/status`, {
     status,
     comment,
     title,
@@ -121,7 +122,7 @@ export const addBugNote = (
   bugId: string,
   body: string,
 ): Promise<ResponseModel<BugStatusLog>> => {
-  return ADMIN_CLIENT.post(`/bugs/${bugId}/notes`, { body })
+  return ADMIN_CLIENT.post(apiPath`/bugs/${bugId}/notes`, { body })
     .then((response) => response.data)
     .catch((error) =>
       toErrorResponse(
@@ -147,7 +148,7 @@ export const setBugAssignees = (
 ): Promise<ResponseModel<BugUserRef[]>> => {
   const failure =
     "Error when trying to assign the bug, please try again later.";
-  return ADMIN_CLIENT.put(`/bugs/${bugId}/assignees`, { userIds })
+  return ADMIN_CLIENT.put(apiPath`/bugs/${bugId}/assignees`, { userIds })
     .then((response) => parseResponse(userRefsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -187,7 +188,7 @@ export const queryLocalBugs = (
 };
 
 export const rejectLocalBug = (id: string): Promise<ResponseModel<Bug>> => {
-  return ADMIN_CLIENT.post(`/bugs/${id}/reject`)
+  return ADMIN_CLIENT.post(apiPath`/bugs/${id}/reject`)
     .then((response) => response.data)
     .catch((error) =>
       toErrorResponse(
@@ -198,7 +199,7 @@ export const rejectLocalBug = (id: string): Promise<ResponseModel<Bug>> => {
 };
 
 export const restoreLocalBug = (id: string): Promise<ResponseModel<Bug>> => {
-  return ADMIN_CLIENT.post(`/bugs/${id}/restore`)
+  return ADMIN_CLIENT.post(apiPath`/bugs/${id}/restore`)
     .then((response) => response.data)
     .catch((error) =>
       toErrorResponse(
@@ -216,7 +217,7 @@ export const uploadAttachment = (
   formData.append("file", file);
   const failure =
     "Error when trying to upload attachment, please try again later.";
-  return ADMIN_CLIENT.post(`/bugs/${bugId}/attachments`, formData)
+  return ADMIN_CLIENT.post(apiPath`/bugs/${bugId}/attachments`, formData)
     .then((response) => parseResponse(attachmentSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -226,7 +227,7 @@ export const deleteAttachment = (
 ): Promise<ResponseModel<void>> => {
   const failure =
     "Error when trying to delete attachment, please try again later.";
-  return ADMIN_CLIENT.delete(`/bugs/attachments/${attachmentId}`)
+  return ADMIN_CLIENT.delete(apiPath`/bugs/attachments/${attachmentId}`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -236,7 +237,7 @@ export const queryBugNotes = (
 ): Promise<ResponseModel<RawBugNote[]>> => {
   const failure =
     "Error when trying to query bug notes, please try again later.";
-  return ADMIN_CLIENT.get(`/bugs/${bugId}/notes`)
+  return ADMIN_CLIENT.get(apiPath`/bugs/${bugId}/notes`)
     .then((response) => parseResponse(notesSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -28,7 +29,7 @@ export const updateConfiguration = (
   value: ConfigurationValue,
 ): Promise<ResponseModel<Configuration>> => {
   const failure = `Error when trying to update configuration '${key}', please try again later.`;
-  return ADMIN_CLIENT.put(`/v1/configurations/${key}`, { value })
+  return ADMIN_CLIENT.put(apiPath`/v1/configurations/${key}`, { value })
     .then((response) =>
       parseResponse(configurationSchema, response.data, failure),
     )

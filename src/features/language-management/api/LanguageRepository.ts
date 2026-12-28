@@ -1,4 +1,5 @@
 import { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { LANGUAGES_CLIENT } from "@/shared/infrastructure/AxiosConfig";
@@ -45,7 +46,7 @@ export const deleteLanguage = (
   }
   const failure =
     "Error when trying to delete the language, please try again later.";
-  return LANGUAGES_CLIENT.delete(`/v1/admin/languages/${languageId}`)
+  return LANGUAGES_CLIENT.delete(apiPath`/v1/admin/languages/${languageId}`)
     .then((response) => parseResponse(noData, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -56,7 +57,10 @@ export const updateLanguage = (
   const refusal = refusalOf(request);
   if (refusal) return refused("updateLanguage", refusal);
   const failure = `Error when trying to update the language with id: ${request.id}, please try again later.`;
-  return LANGUAGES_CLIENT.put(`/v1/admin/languages/${request.id}`, request)
+  return LANGUAGES_CLIENT.put(
+    apiPath`/v1/admin/languages/${request.id ?? ""}`,
+    request,
+  )
     .then((response) => parseResponse(languageSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

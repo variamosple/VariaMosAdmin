@@ -21,6 +21,27 @@ import {
 /** A scheme other than http(s): "javascript:", "data:", "vbscript:"... */
 const OTHER_SCHEME = /^(?!https?:)[a-z][a-z\d+.-]*:/i;
 
+type NavigationTarget = "_blank" | "_self" | "_parent" | "_top";
+
+const openExternalUrl = (url: string, target: NavigationTarget = "_self") => {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    console.warn("Navigation refused: not a web address");
+    return;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    console.warn("Navigation refused: not a web address");
+    return;
+  }
+  if (target === "_blank") {
+    window.open(parsed.href, target, "noopener,noreferrer");
+  } else {
+    window.open(parsed.href, target);
+  }
+};
+
 export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
   children,
 }) => {
@@ -35,21 +56,18 @@ export const RouterContextProvider: FC<{ children?: ReactNode }> = ({
       url: string,
       options?: {
         replace?: boolean;
-        target?: "_blank" | "_self" | "_parent" | "_top";
+        target?: NavigationTarget;
       },
     ) => {
       const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
       const fullBase = window.location.origin + base;
-      // Only a web address leaves the application, whoever asked for it
-      // (FRS-23). Since components 0.16, isAbsoluteUrl is true for http(s)
-      // addresses only: "javascript://x%0a..." would otherwise become a
-      // route of the hash router
+      // Only a web address leaves the application, whoever asked for it.
       if (OTHER_SCHEME.test(url)) {
         console.warn("Navigation refused: not a web address");
         return;
       }
       if (isAbsoluteUrl(url) && !url.startsWith(fullBase)) {
-        window.open(url, options?.target || "_self");
+        openExternalUrl(url, options?.target);
         return;
       }
       // An address of this application, in full or from its base path

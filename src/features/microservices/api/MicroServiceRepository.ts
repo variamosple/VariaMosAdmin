@@ -1,4 +1,5 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
+import { apiPath } from "@/shared/api/apiPath";
 import { noData, parseResponse } from "@/shared/api/parseResponse";
 import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
@@ -54,7 +55,7 @@ export const startMicroservice = (
 ): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to start the microservice, please try again later.";
-  return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/start`)
+  return ADMIN_CLIENT.put(apiPath`/v1/micro-services/${microserviceId}/start`)
     .then((response) =>
       parseResponse(actionReceiptSchema, response.data, failure),
     )
@@ -66,7 +67,7 @@ export const restartMicroservice = (
 ): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to restart the microservice, please try again later.";
-  return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/restart`)
+  return ADMIN_CLIENT.put(apiPath`/v1/micro-services/${microserviceId}/restart`)
     .then((response) =>
       parseResponse(actionReceiptSchema, response.data, failure),
     )
@@ -78,7 +79,7 @@ export const stopMicroservice = (
 ): Promise<ResponseModel<ActionReceipt>> => {
   const failure =
     "Error when trying to stop the microservice, please try again later.";
-  return ADMIN_CLIENT.put(`/v1/micro-services/${microserviceId}/stop`)
+  return ADMIN_CLIENT.put(apiPath`/v1/micro-services/${microserviceId}/stop`)
     .then((response) =>
       parseResponse(actionReceiptSchema, response.data, failure),
     )
@@ -93,7 +94,9 @@ export const getMicroServiceConfigurations = (
   >
 > => {
   const failure = "Unexpected error";
-  return ADMIN_CLIENT.get(`/v1/micro-services/${serviceName}/configurations`)
+  return ADMIN_CLIENT.get(
+    apiPath`/v1/micro-services/${serviceName}/configurations`,
+  )
     .then((response) =>
       parseResponse(configItemsSchema, response.data, failure),
     )
@@ -109,7 +112,7 @@ export const updateMicroServiceConfiguration = (
 > => {
   const failure = "Unexpected error";
   return ADMIN_CLIENT.put(
-    `/v1/micro-services/${serviceName}/configurations/${key}`,
+    apiPath`/v1/micro-services/${serviceName}/configurations/${key}`,
     { value },
   )
     .then((response) => parseResponse(configItemSchema, response.data, failure))
@@ -124,9 +127,12 @@ export const getMicroServiceAuditLogs = (
     import("../domain/Entity/MicroService").MicroServiceAuditEntry[]
   >
 > => {
-  return ADMIN_CLIENT.get(`/v1/micro-services/${serviceName}/audit-logs`, {
-    params: { limit },
-  })
+  return ADMIN_CLIENT.get(
+    apiPath`/v1/micro-services/${serviceName}/audit-logs`,
+    {
+      params: { limit },
+    },
+  )
     .then((response) => response.data)
     .catch((error) => toErrorResponse(error, "Unexpected error"));
 };
