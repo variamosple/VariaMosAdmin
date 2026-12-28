@@ -6,7 +6,10 @@ import { LanguageListPage } from "./index";
 // Mock @variamosple/variamos-components completely to avoid ESM import errors
 // The rights of the signed-in account, changed by the tests (FEB-04)
 const rights = vi.hoisted(() => ({
-  permissions: ["admin::languages::update"] as string[],
+  permissions: [
+    "admin::languages::update",
+    "admin::languages::delete",
+  ] as string[],
 }));
 
 vi.mock("@variamosple/variamos-components", async () => {
@@ -120,7 +123,10 @@ vi.mock("@/shared/components/ConfirmationModal", async () => {
 
 describe("LanguageListPage", () => {
   beforeEach(() => {
-    rights.permissions = ["admin::languages::update"];
+    rights.permissions = [
+      "admin::languages::update",
+      "admin::languages::delete",
+    ];
     vi.clearAllMocks();
   });
 
@@ -253,5 +259,25 @@ describe("LanguageListPage", () => {
     expect(
       screen.getAllByTitle("Show/Hide language details").length,
     ).toBeGreaterThan(0);
+  });
+
+  it("hides delete when only update permission is granted", async () => {
+    rights.permissions = ["admin::languages::update"];
+    renderPage(<LanguageListPage />);
+
+    expect(await screen.findByText("English")).toBeInTheDocument();
+    expect(screen.getAllByTitle("Edit language").length).toBeGreaterThan(0);
+    expect(screen.queryByTitle("Delete language")).not.toBeInTheDocument();
+  });
+
+  it("offers delete without edit or status changes when only delete permission is granted", async () => {
+    rights.permissions = ["admin::languages::delete"];
+    renderPage(<LanguageListPage />);
+
+    expect(await screen.findByText("English")).toBeInTheDocument();
+    expect(screen.getAllByTitle("Delete language").length).toBeGreaterThan(0);
+    expect(screen.queryByTitle("Edit language")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Deactivate language")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Activate language")).not.toBeInTheDocument();
   });
 });

@@ -44,7 +44,7 @@ const bugSchema: z.ZodMiniType<Bug> = z.looseObject({
     z.looseObject({
       id: z.string(),
       name: textOrEmpty,
-      email: z.optional(z.string()),
+      email: optionalText,
     }),
   ),
   attachments: z.optional(z.array(attachmentSchema)),

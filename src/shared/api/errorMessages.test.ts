@@ -51,7 +51,12 @@ describe("errorMessageOf", () => {
   it.each([
     [403, "You do not have permission to do this."],
     [404, "This item no longer exists."],
+    [
+      409,
+      "This action conflicts with the current state. Refresh and try again.",
+    ],
     [429, "Too many attempts. Please wait a moment and try again."],
+    [501, "This feature is not supported on this server."],
     [418, "The request is not valid. Check the form and try again."],
   ])(
     "gives a client error %i without message the one of its status",
@@ -59,6 +64,19 @@ describe("errorMessageOf", () => {
       expect(errorMessageOf(status, status, undefined)).toBe(message);
     },
   );
+
+  it("keeps the API message for 501 NOT_IMPLEMENTED and bare 501 responses", () => {
+    expect(
+      errorMessageOf(
+        501,
+        ErrorCodes.NOT_IMPLEMENTED,
+        "Scaling is not supported on a single-host server.",
+      ),
+    ).toBe("Scaling is not supported on a single-host server.");
+    expect(errorMessageOf(501, 501, "Manual scaling is unavailable.")).toBe(
+      "Manual scaling is unavailable.",
+    );
+  });
 });
 
 describe("loginMessageOf", () => {

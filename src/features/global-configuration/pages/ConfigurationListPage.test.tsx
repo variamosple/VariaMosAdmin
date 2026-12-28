@@ -492,4 +492,34 @@ describe("ConfigurationListPage (UX-14)", () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it("shows an error alert with Retry instead of the empty state when loading fails", async () => {
+    vi.mocked(
+      ConfigurationRepository.queryConfigurations,
+    ).mockResolvedValueOnce(
+      new ResponseModel<Configuration[]>("ko").withError(
+        503,
+        "The server cannot be reached.",
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ConfigurationListPage />
+      </ToastProvider>,
+    );
+
+    const retryButton = await screen.findByRole("button", { name: "Retry" });
+    const inlineAlert = screen
+      .getAllByRole("alert")
+      .find((element) => element.contains(retryButton));
+    expect(inlineAlert).toHaveTextContent("The server cannot be reached.");
+    expect(
+      screen.queryByText("No configurations found."),
+    ).not.toBeInTheDocument();
+
+    await user.click(retryButton);
+
+    expect(await screen.findByText("general.show_banner")).toBeInTheDocument();
+  });
 });
