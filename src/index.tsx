@@ -1,7 +1,7 @@
 import "bootstrap/dist/css/bootstrap.min.css";
-// The Play font, served with the application rather than by Google
-import "@fontsource/play/400.css";
-import "@fontsource/play/700.css";
+// The Play font (latin subset only), served with the application rather than by Google
+import "@fontsource/play/latin-400.css";
+import "@fontsource/play/latin-700.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
