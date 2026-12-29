@@ -14,7 +14,7 @@ import {
   Table,
   Tabs,
 } from "react-bootstrap";
-import { Check, PencilSquare, PlusLg } from "react-bootstrap-icons";
+import { Check, PencilSquare } from "react-bootstrap-icons";
 import { DateTime } from "@/shared/components/DateTime";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
@@ -39,8 +39,8 @@ export interface MicroServiceConfigModalProps {
   serviceName: string;
   displayName: string;
   onHide: () => void;
-  // Without micro-services::update: the parameters are shown, not changed
-  // (FEA-09)
+  // Read-only when the account lacks micro-services::update or
+  // configurations::update
   readOnly?: boolean;
 }
 
@@ -52,10 +52,10 @@ const useParameterEdit = (settings: ServiceSettings) => {
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const startEdit = (config: MicroServiceConfigItem) => {
+    if (config.isReadOnly || config.isSecret) return;
     setEditingKey(config.key);
     setSaveError(null);
-    // A secret is replaced, never edited: start from an empty field
-    setEditValue(config.isSecret ? "" : config.value);
+    setEditValue(config.value);
   };
 
   const save = async (key: string) => {
@@ -99,128 +99,28 @@ const useParameterEdit = (settings: ServiceSettings) => {
 
 type ParameterEdit = ReturnType<typeof useParameterEdit>;
 
-// The form keeps what was typed while hidden, until a parameter is added
-const useNewParameter = (settings: ServiceSettings) => {
-  const { serviceName, configs, setConfigs, setSaveError, refreshAudit } =
-    settings;
-  const [showAddForm, setShowAddForm] = useState<boolean>(false);
-  const [newKey, setNewKey] = useState<string>("");
-  const [newValue, setNewValue] = useState<string>("");
-  const [isAdding, setIsAdding] = useState<boolean>(false);
-
-  const add = async () => {
-    const key = newKey.trim();
-    if (!key) return;
-    // The same route writes over an existing key: that is an edit (FEA-19)
-    if (configs.some((config) => config.key === key)) {
-      setSaveError(`The parameter ${key} already exists: edit it in the list.`);
-      return;
-    }
-    setIsAdding(true);
-    setSaveError(null);
-    try {
-      const res = await updateMicroServiceConfiguration(
-        serviceName,
-        key,
-        newValue.trim(),
-      );
-      if (res.data) {
-        const created = res.data;
-        setConfigs((prev) => [
-          ...prev.filter((c) => c.key !== created.key),
-          created,
-        ]);
-        setNewKey("");
-        setNewValue("");
-        setShowAddForm(false);
-        await refreshAudit();
-      } else {
-        setSaveError(res.message ?? `The parameter ${key} could not be added.`);
-      }
-    } catch (error) {
-      console.error("Error creating microservice configuration:", error);
-      setSaveError(`The parameter ${key} could not be added.`);
-    } finally {
-      setIsAdding(false);
-    }
-  };
-
-  // The new parameter dropped when the dialog is closed
-  const drop = () => {
-    setNewKey("");
-    setNewValue("");
-    setShowAddForm(false);
-  };
-
-  const fields = { newKey, setNewKey, newValue, setNewValue };
-  return { showAddForm, setShowAddForm, fields, isAdding, add, drop };
-};
-
-type NewParameter = ReturnType<typeof useNewParameter>;
-
-const AddParameterForm: FC<{ adding: NewParameter }> = ({ adding }) => {
-  const { newKey, setNewKey, newValue, setNewValue } = adding.fields;
-  return (
-    <div className="bg-light p-3 rounded mb-3 border">
-      <h6 className="fw-bold mb-2">Add new configuration key</h6>
-      <div className="row g-2">
-        <div className="col-md-5">
-          <Form.Control
-            size="sm"
-            placeholder="KEY_NAME (e.g. LOG_LEVEL)"
-            value={newKey}
-            onChange={(e) => setNewKey(e.target.value)}
-          />
-        </div>
-        <div className="col-md-5">
-          <Form.Control
-            size="sm"
-            placeholder="Value (e.g. debug, true, 8080)"
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-          />
-        </div>
-        <div className="col-md-2 d-grid">
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={adding.add}
-            disabled={adding.isAdding || !newKey.trim()}
-          >
-            {adding.isAdding ? "Saving..." : "Save"}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const ConfigValueCell: FC<{
   config: MicroServiceConfigItem;
   edit: ParameterEdit;
-}> = ({ config, edit }) => {
-  const { isSecret } = config;
-  return (
-    <td>
-      {edit.editingKey === config.key ? (
-        <Form.Control
-          size="sm"
-          type={isSecret ? "password" : "text"}
-          value={edit.editValue}
-          placeholder={isSecret ? "New value" : undefined}
-          aria-label={`New value for ${config.key}`}
-          autoComplete={isSecret ? "new-password" : "off"}
-          onChange={(e) => edit.setEditValue(e.target.value)}
-          disabled={edit.isSaving}
-        />
-      ) : (
-        <span className="font-monospace text-break">
-          {isSecret ? SECRET_MASK : config.value}
-        </span>
-      )}
-    </td>
-  );
-};
+}> = ({ config, edit }) => (
+  <td>
+    {!config.isSecret && edit.editingKey === config.key ? (
+      <Form.Control
+        size="sm"
+        type="text"
+        value={edit.editValue}
+        aria-label={`New value for ${config.key}`}
+        autoComplete="off"
+        onChange={(e) => edit.setEditValue(e.target.value)}
+        disabled={edit.isSaving}
+      />
+    ) : (
+      <span className="font-monospace text-break">
+        {config.isSecret ? SECRET_MASK : config.value}
+      </span>
+    )}
+  </td>
+);
 
 const ConfigEditButton: FC<{
   config: MicroServiceConfigItem;
@@ -231,9 +131,7 @@ const ConfigEditButton: FC<{
       size="sm"
       variant="success"
       onClick={() => edit.save(config.key)}
-      disabled={
-        edit.isSaving || (config.isSecret && edit.editValue.trim() === "")
-      }
+      disabled={edit.isSaving}
       aria-label={`Save ${config.key}`}
       title="Save parameter"
     >
@@ -251,6 +149,24 @@ const ConfigEditButton: FC<{
     </Button>
   );
 
+const AccessBadge: FC<{ config: MicroServiceConfigItem }> = ({ config }) => {
+  if (config.isReadOnly) {
+    return <Badge bg="dark">Read-only</Badge>;
+  }
+  if (config.isSecret) {
+    return (
+      <Badge bg="warning" text="dark">
+        Secret
+      </Badge>
+    );
+  }
+  return (
+    <Badge bg="info" text="dark">
+      Editable
+    </Badge>
+  );
+};
+
 const ConfigRow: FC<{
   config: MicroServiceConfigItem;
   edit: ParameterEdit;
@@ -263,17 +179,11 @@ const ConfigRow: FC<{
       <Badge bg="secondary">{config.type}</Badge>
     </td>
     <td>
-      {config.isReadOnly ? (
-        <Badge bg="dark">Read-only</Badge>
-      ) : (
-        <Badge bg="info" text="dark">
-          Editable
-        </Badge>
-      )}
+      <AccessBadge config={config} />
     </td>
     <td className="text-end">
       <div className="d-flex justify-content-end gap-1">
-        {config.isReadOnly || readOnly ? null : (
+        {config.isReadOnly || config.isSecret || readOnly ? null : (
           <ConfigEditButton config={config} edit={edit} />
         )}
       </div>
@@ -290,14 +200,12 @@ const LoadingSpinner: FC = () => (
 interface ConfigsTabProps {
   settings: ServiceSettings;
   edit: ParameterEdit;
-  adding: NewParameter;
   readOnly: boolean;
 }
 
-const ConfigsTab: FC<ConfigsTabProps> = (props) => {
-  const { settings, edit, adding, readOnly } = props;
+const ConfigsTab: FC<ConfigsTabProps> = ({ settings, edit, readOnly }) => {
   const { configs, loading, loaded, loadError, saveError } = settings;
-  const { showAddForm, setShowAddForm } = adding;
+  const hasSecrets = configs.some((config) => config.isSecret);
   return (
     <>
       {saveError ? (
@@ -309,23 +217,17 @@ const ConfigsTab: FC<ConfigsTabProps> = (props) => {
           {saveError}
         </Alert>
       ) : null}
-      <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="mb-3">
         <span className="small text-muted">
           Runtime parameters & environment overrides for this service.
         </span>
-        {readOnly ? null : (
-          <Button
-            size="sm"
-            variant={showAddForm ? "outline-secondary" : "outline-primary"}
-            onClick={() => setShowAddForm(!showAddForm)}
-            disabled={!loaded}
-          >
-            <PlusLg size={14} className="me-1" />
-            {showAddForm ? "Cancel" : "Add parameter"}
-          </Button>
-        )}
+        {!loading && hasSecrets ? (
+          <p className="small text-muted mb-0 mt-1">
+            Secret parameters are masked and read-only here; update them from
+            the Configurations page.
+          </p>
+        ) : null}
       </div>
-      {showAddForm && !readOnly ? <AddParameterForm adding={adding} /> : null}
       {loading ? <LoadingSpinner /> : null}{" "}
       {!loading && loadError ? (
         <Alert
@@ -341,13 +243,6 @@ const ConfigsTab: FC<ConfigsTabProps> = (props) => {
       {!loading && loaded && configs.length === 0 && (
         <div className="text-muted text-center my-4">
           No custom configuration parameters found for this service.
-          {readOnly ? null : (
-            <>
-              {" "}
-              Click <strong>Add parameter</strong> above to configure
-              environment overrides.
-            </>
-          )}
         </div>
       )}{" "}
       {!loading && configs.length > 0 && (
@@ -421,26 +316,15 @@ const AuditTab: FC<{ settings: ServiceSettings }> = ({ settings }) => {
   );
 };
 
-// The parameter being edited holds another value than its own (a secret
-// starts empty), or a new parameter is being typed
+// The parameter being edited holds another value than its own
 const holdsTypedValue = (
   configs: MicroServiceConfigItem[],
   edit: ParameterEdit,
-  adding: NewParameter,
 ) => {
   const edited = configs.find((config) => config.key === edit.editingKey);
-  const isEdited =
-    edited !== undefined &&
-    isUnsavedInput(
-      { value: edited.isSecret ? "" : edited.value },
-      { value: edit.editValue },
-    );
   return (
-    isEdited ||
-    isUnsavedInput(
-      {},
-      { key: adding.fields.newKey, value: adding.fields.newValue },
-    )
+    edited !== undefined &&
+    isUnsavedInput({ value: edited.value }, { value: edit.editValue })
   );
 };
 
@@ -454,14 +338,12 @@ const MicroServiceConfigModalDialog: FC<MicroServiceConfigModalProps> = ({
   const [activeTab, setActiveTab] = useState<string>("configs");
   const settings = useServiceSettings(show, serviceName);
   const edit = useParameterEdit(settings);
-  const adding = useNewParameter(settings);
   const titleId = useId();
-  // A value typed and not saved is dropped only once confirmed (UX-08)
+  // A value typed and not saved is dropped only once confirmed
   const closing = useDiscardConfirmation({
-    holdsInput: show && holdsTypedValue(settings.configs, edit, adding),
+    holdsInput: show && holdsTypedValue(settings.configs, edit),
     onClose: () => {
       edit.drop();
-      adding.drop();
       onHide();
     },
   });
@@ -492,12 +374,7 @@ const MicroServiceConfigModalDialog: FC<MicroServiceConfigModalProps> = ({
             eventKey="configs"
             title={`Configurations (${settings.configs.length})`}
           >
-            <ConfigsTab
-              settings={settings}
-              edit={edit}
-              adding={adding}
-              readOnly={readOnly}
-            />
+            <ConfigsTab settings={settings} edit={edit} readOnly={readOnly} />
           </Tab>
 
           <Tab

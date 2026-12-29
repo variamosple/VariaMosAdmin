@@ -328,4 +328,187 @@ test.describe("Microservices - Complete Mocked E2E Workflow", () => {
       "Periodic bugs synchronization: failing",
     );
   });
+
+  test("keeps service configuration read-only without configurations::update and blocks inline editing of secrets", async ({
+    page,
+  }) => {
+    // beforeEach grants micro-services::query and micro-services::update only
+    await page.route("**/v1/micro-services?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: mockMicroservices, totalCount: 2 }),
+      });
+    });
+    await page.route(
+      "**/v1/micro-services/variamos_ms_admin/configurations*",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                id: 1,
+                serviceName: "variamos_ms_admin",
+                key: "PORT",
+                value: "4000",
+                type: "number",
+                isSecret: false,
+                isReadOnly: false,
+              },
+              {
+                id: 2,
+                serviceName: "variamos_ms_admin",
+                key: "DB_PASSWORD",
+                value: "********",
+                type: "string",
+                isSecret: true,
+                isReadOnly: false,
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.route(
+      "**/v1/micro-services/variamos_ms_admin/audit-logs*",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: [] }),
+        });
+      },
+    );
+
+    await page.goto("http://localhost:3000/#/monitoring");
+    const adminRow = page.locator("tr", { hasText: "Administration Service" });
+    await adminRow
+      .locator('button[title="Configure service parameters"]')
+      .click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("cell", { name: "PORT", exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("cell", { name: "DB_PASSWORD", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByText("********")).toBeVisible();
+    await expect(dialog.getByText("Secret", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Edit /i })).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: /Add parameter/i }),
+    ).toHaveCount(0);
+  });
+
+  test("allows editing non-secret parameters when both micro-services::update and configurations::update are granted, while keeping secrets protected", async ({
+    page,
+  }) => {
+    await mockSignedIn(page, [
+      "micro-services::query",
+      "micro-services::update",
+      "configurations::update",
+    ]);
+    await page.route("**/v1/micro-services?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: mockMicroservices, totalCount: 2 }),
+      });
+    });
+    let updatedPayload: { value: string } | null = null;
+    await page.route(
+      "**/v1/micro-services/variamos_ms_admin/configurations/PORT",
+      async (route) => {
+        if (route.request().method() === "PUT") {
+          updatedPayload = route.request().postDataJSON() as { value: string };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              data: {
+                id: 1,
+                serviceName: "variamos_ms_admin",
+                key: "PORT",
+                value: updatedPayload.value,
+                type: "number",
+                isSecret: false,
+                isReadOnly: false,
+              },
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      },
+    );
+    await page.route(
+      "**/v1/micro-services/variamos_ms_admin/configurations",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                id: 1,
+                serviceName: "variamos_ms_admin",
+                key: "PORT",
+                value: "4000",
+                type: "number",
+                isSecret: false,
+                isReadOnly: false,
+              },
+              {
+                id: 2,
+                serviceName: "variamos_ms_admin",
+                key: "DB_PASSWORD",
+                value: "********",
+                type: "string",
+                isSecret: true,
+                isReadOnly: false,
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.route(
+      "**/v1/micro-services/variamos_ms_admin/audit-logs*",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: [] }),
+        });
+      },
+    );
+
+    await page.goto("http://localhost:3000/#/monitoring");
+    const adminRow = page.locator("tr", { hasText: "Administration Service" });
+    await adminRow
+      .locator('button[title="Configure service parameters"]')
+      .click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { name: "Edit PORT" }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Edit DB_PASSWORD" }),
+    ).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: /Add parameter/i }),
+    ).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Edit PORT" }).click();
+    const input = dialog.getByLabel("New value for PORT");
+    await input.fill("4100");
+    await dialog.getByRole("button", { name: "Save PORT" }).click();
+
+    await expect(dialog.getByText("4100")).toBeVisible();
+    expect(updatedPayload).toEqual({ value: "4100" });
+  });
 });

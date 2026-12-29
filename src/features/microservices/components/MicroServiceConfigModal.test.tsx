@@ -81,24 +81,7 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     });
   });
 
-  it("allows toggling the add parameter form and creating a new configuration item", async () => {
-    const user = userEvent.setup();
-    const createdConfig: MicroServiceConfigItem = {
-      id: 3,
-      serviceName: "ms_admin",
-      key: "LOG_LEVEL",
-      value: "debug",
-      type: "string",
-      isSecret: false,
-      isReadOnly: false,
-    };
-
-    vi.mocked(
-      MicroServiceRepository.updateMicroServiceConfiguration,
-    ).mockResolvedValue(
-      new ResponseModel<MicroServiceConfigItem>().withData(createdConfig),
-    );
-
+  it("does not offer adding arbitrary configuration parameters", async () => {
     render(
       <MicroServiceConfigModal
         show={true}
@@ -112,23 +95,9 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
       expect(screen.getByText("MAX_CONNECTIONS")).toBeInTheDocument();
     });
 
-    const addBtn = screen.getByRole("button", { name: /Add parameter/i });
-    await user.click(addBtn);
-
-    const keyInput = screen.getByPlaceholderText(/KEY_NAME/i);
-    const valInput = screen.getByPlaceholderText(/Value/i);
-
-    await user.type(keyInput, "LOG_LEVEL");
-    await user.type(valInput, "debug");
-
-    const saveBtn = screen.getByRole("button", { name: /Save/i });
-    await user.click(saveBtn);
-
-    await waitFor(() => {
-      expect(
-        MicroServiceRepository.updateMicroServiceConfiguration,
-      ).toHaveBeenCalledWith("ms_admin", "LOG_LEVEL", "debug");
-    });
+    expect(
+      screen.queryByRole("button", { name: /Add parameter/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("switches to audit trail tab and displays audit history", async () => {
@@ -197,6 +166,15 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
         isSecret: true,
         isReadOnly: false,
       },
+      {
+        id: 2,
+        serviceName: "ms_admin",
+        key: "MAX_CONNECTIONS",
+        value: "100",
+        type: "number",
+        isSecret: false,
+        isReadOnly: false,
+      },
     ];
 
     const renderWithSecret = async () => {
@@ -218,68 +196,24 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
       });
     };
 
-    it("shows only the mask and offers no way to reveal the value", async () => {
+    it("shows only the mask, offers no reveal or inline edit, and directs to Configurations", async () => {
       await renderWithSecret();
 
       expect(screen.getByText("********")).toBeInTheDocument();
       expect(screen.queryByText("super_secret_pw")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Reveal value")).not.toBeInTheDocument();
-    });
-
-    it("replaces a secret from an empty password field", async () => {
-      const user = userEvent.setup();
-      vi.mocked(
-        MicroServiceRepository.updateMicroServiceConfiguration,
-      ).mockResolvedValue(
-        new ResponseModel<MicroServiceConfigItem>().withData({
-          ...secretConfigs[0],
-          value: "********",
-        } as MicroServiceConfigItem),
-      );
-      await renderWithSecret();
-
-      await user.click(screen.getByTitle("Edit parameter"));
-      const input = screen.getByLabelText("New value for DB_PASSWORD");
-      expect(input).toHaveValue("");
-      expect(input).toHaveAttribute("type", "password");
-      const saveButton = screen.getByRole("button", {
-        name: /Save DB_PASSWORD/i,
-      });
-      expect(saveButton).toBeDisabled();
-
-      await user.type(input, "new_pw");
-      await user.click(saveButton);
-
-      await waitFor(() => {
-        expect(
-          MicroServiceRepository.updateMicroServiceConfiguration,
-        ).toHaveBeenCalledWith("ms_admin", "DB_PASSWORD", "new_pw");
-      });
-    });
-
-    it("shows the reason when the API refuses the update", async () => {
-      const user = userEvent.setup();
-      vi.mocked(
-        MicroServiceRepository.updateMicroServiceConfiguration,
-      ).mockResolvedValue(
-        new ResponseModel<MicroServiceConfigItem>().withError(
-          403,
-          "Updating configuration 'DB_PASSWORD' requires MFA validation: use the configuration page.",
-        ),
-      );
-      await renderWithSecret();
-
-      await user.click(screen.getByTitle("Edit parameter"));
-      await user.type(
-        screen.getByLabelText("New value for DB_PASSWORD"),
-        "new_pw",
-      );
-      await user.click(
-        screen.getByRole("button", { name: /Save DB_PASSWORD/i }),
-      );
-
+      expect(screen.getByText("Secret")).toBeInTheDocument();
       expect(
-        await screen.findByText(/requires MFA validation/),
+        screen.getByText(
+          /Secret parameters are masked and read-only here; update them from the Configurations page\./i,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Edit DB_PASSWORD" }),
+      ).not.toBeInTheDocument();
+      // Non-secret parameters remain editable in the same modal
+      expect(
+        screen.getByRole("button", { name: "Edit MAX_CONNECTIONS" }),
       ).toBeInTheDocument();
     });
   });
@@ -467,33 +401,6 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     ).toBeEnabled();
   });
 
-  it("says why a new parameter could not be added, and keeps the form", async () => {
-    const user = userEvent.setup();
-    vi.mocked(
-      MicroServiceRepository.updateMicroServiceConfiguration,
-    ).mockResolvedValue(
-      new ResponseModel<MicroServiceConfigItem>().withError(403, "Forbidden"),
-    );
-    render(
-      <MicroServiceConfigModal
-        show={true}
-        serviceName="ms_admin"
-        displayName="Administration Service"
-        onHide={vi.fn()}
-      />,
-    );
-    await screen.findByText("MAX_CONNECTIONS");
-
-    await user.click(screen.getByRole("button", { name: /Add parameter/i }));
-    await user.type(screen.getByPlaceholderText(/KEY_NAME/i), "LOG_LEVEL");
-    await user.type(screen.getByPlaceholderText(/Value/i), "debug");
-    await user.click(screen.getByRole("button", { name: /Save/i }));
-
-    expect(await screen.findByText("Forbidden")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/KEY_NAME/i)).toHaveValue("LOG_LEVEL");
-  });
-
-  // FEA-19: a failed reading was shown as "no parameters", open to adding
   describe("when the parameters cannot be read", () => {
     const failOnce = () =>
       vi
@@ -514,7 +421,7 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
         />,
       );
 
-    it("says so, without the empty state, and blocks adding", async () => {
+    it("says so without showing the empty state", async () => {
       failOnce();
       renderModal();
 
@@ -526,9 +433,6 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
       expect(
         screen.queryByText(/No custom configuration parameters found/i),
       ).not.toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Add parameter/i }),
-      ).toBeDisabled();
     });
 
     it("reads them again on Retry", async () => {
@@ -539,9 +443,6 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
       await user.click(await screen.findByRole("button", { name: "Retry" }));
 
       expect(await screen.findByText("MAX_CONNECTIONS")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Add parameter/i }),
-      ).toBeEnabled();
     });
 
     it("clears previous service parameters when switching to a service that fails to load", async () => {
@@ -571,9 +472,6 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText("MAX_CONNECTIONS")).not.toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Add parameter/i }),
-      ).toBeDisabled();
     });
 
     it("ignores stale responses from a previously selected service", async () => {
@@ -635,37 +533,6 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     });
   });
 
-  // FEA-19: the same route wrote over the existing value
-  it("refuses to add a key that exists, and sends nothing", async () => {
-    const user = userEvent.setup();
-    render(
-      <MicroServiceConfigModal
-        show={true}
-        serviceName="ms_admin"
-        displayName="Administration Service"
-        onHide={vi.fn()}
-      />,
-    );
-    await screen.findByText("MAX_CONNECTIONS");
-
-    await user.click(screen.getByRole("button", { name: /Add parameter/i }));
-    await user.type(
-      screen.getByPlaceholderText(/KEY_NAME/i),
-      "MAX_CONNECTIONS",
-    );
-    await user.type(screen.getByPlaceholderText(/Value/i), "1");
-    await user.click(screen.getByRole("button", { name: /Save/i }));
-
-    expect(
-      await screen.findByText(
-        "The parameter MAX_CONNECTIONS already exists: edit it in the list.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      MicroServiceRepository.updateMicroServiceConfiguration,
-    ).not.toHaveBeenCalled();
-  });
-
   it("displays empty state placeholder when no configurations exist", async () => {
     vi.mocked(
       MicroServiceRepository.getMicroServiceConfigurations,
@@ -708,7 +575,7 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
     expect(onHideMock).toHaveBeenCalledOnce();
   });
 
-  describe("closing (UX-08)", () => {
+  describe("closing with unsaved edits", () => {
     const renderOpen = async (onHide: () => void) => {
       render(
         <MicroServiceConfigModal
@@ -730,13 +597,15 @@ describe("MicroServiceConfigModal - Behavior & Anti-Fragile Tests", () => {
       expect(onHide).toHaveBeenCalledOnce();
     });
 
-    it("asks before dropping a new parameter being typed", async () => {
+    it("asks before dropping an edited parameter value", async () => {
       const onHide = vi.fn();
       await renderOpen(onHide);
       await userEvent.click(
-        screen.getByRole("button", { name: /Add parameter/i }),
+        screen.getByRole("button", { name: "Edit MAX_CONNECTIONS" }),
       );
-      await userEvent.type(screen.getByPlaceholderText(/KEY_NAME/i), "TTL");
+      const input = screen.getByLabelText("New value for MAX_CONNECTIONS");
+      await userEvent.clear(input);
+      await userEvent.type(input, "250");
 
       await userEvent.keyboard("{Escape}");
       expect(onHide).not.toHaveBeenCalled();
