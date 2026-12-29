@@ -90,15 +90,6 @@ vi.mock("@variamosple/variamos-components", async () => {
   };
 });
 
-// Mock patternfly log viewer to prevent Jest ESM syntax errors
-vi.mock("@patternfly/react-log-viewer", async () => {
-  return {
-    LogViewer: ({ data }: { data: string }) => (
-      <div data-testid="log-viewer">{data}</div>
-    ),
-  };
-});
-
 describe("MicroServiceListPage Integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();

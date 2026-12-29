@@ -7,10 +7,6 @@ vi.mock("@variamosple/variamos-components", () => ({
   Paginator: () => <div data-testid="paginator">Paginator</div>,
 }));
 
-vi.mock("@patternfly/react-log-viewer", () => ({
-  LogViewer: ({ data }: { data: string }) => <div>{data}</div>,
-}));
-
 describe("MicroServiceList", () => {
   const mockMicroServices: MicroService[] = [
     {

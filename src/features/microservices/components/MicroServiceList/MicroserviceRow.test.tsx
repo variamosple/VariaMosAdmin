@@ -44,15 +44,6 @@ vi.mock("@variamosple/variamos-components", async () => {
   };
 });
 
-// Mock patternfly log viewer
-vi.mock("@patternfly/react-log-viewer", async () => {
-  return {
-    LogViewer: ({ data }: { data: string }) => (
-      <div data-testid="log-viewer">{data}</div>
-    ),
-  };
-});
-
 interface MockWebSocket {
   send: import("vitest").Mock;
   close: import("vitest").Mock;
@@ -131,7 +122,7 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
       JSON.stringify({ microserviceId: "test-id" }),
     );
     expect(screen.queryByText("Opening the logs")).not.toBeInTheDocument();
-    expect(screen.getByTestId("log-viewer").textContent).toBe("log line 1\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("log line 1");
   });
 
   // Criterion of EV-150: each reopening used to leave a socket open (FRS-16)
@@ -163,7 +154,8 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
     await toggleLogs(user);
     await receive({ type: "line", text: "line 1\n" });
 
-    expect(screen.getByTestId("log-viewer").textContent).toBe("line 1\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("line 1");
+    expect(screen.getAllByText("line 1")).toHaveLength(1);
   });
 
   // Criterion of EV-150 (FEA-10): a refusal is a message, not a line
@@ -198,7 +190,7 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "The log stream ended",
     );
-    expect(screen.getByTestId("log-viewer").textContent).toBe("before\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("before");
 
     await user.click(screen.getByRole("button", { name: "Resume" }));
     await receive({ type: "line", text: "after\n" });
@@ -206,7 +198,8 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
     expect(sockets).toHaveLength(2);
     expect(sockets[0]?.close).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByTestId("log-viewer").textContent).toBe("after\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("after");
+    expect(screen.getByTestId("log-viewer")).not.toHaveTextContent("before");
   });
 
   // FRS-16, SRV-21: a connection cut by the gateway looked still live
@@ -221,7 +214,7 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Connection closed (Going away). New lines are no longer shown.",
     );
-    expect(screen.getByTestId("log-viewer").textContent).toBe("line 1\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("line 1");
     expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
   });
 
@@ -246,7 +239,7 @@ describe("MicroServiceRowComponent live logs (EV-150 lot 2)", () => {
 
     await receive("plain text\n");
 
-    expect(screen.getByTestId("log-viewer").textContent).toBe("plain text\n");
+    expect(screen.getByTestId("log-viewer")).toHaveTextContent("plain text");
   });
 
   it("says when the socket cannot be opened", async () => {
