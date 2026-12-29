@@ -142,6 +142,7 @@ const ActionConfirmation: FC<ActionConfirmationProps> = (props) => {
 };
 
 const MICRO_SERVICE_UPDATE_PERMISSION = "micro-services::update";
+const CONFIGURATION_UPDATE_PERMISSION = "configurations::update";
 
 const ANNOUNCE_HINT =
   'Users working in it can be warned first with "Announce maintenance" on its row.';
@@ -192,8 +193,10 @@ const MicroServiceListPageComponent: FC = () => {
   const can = useCan();
   // Offered to whoever may send announcements; the server checks it again
   const canAnnounce = can(NOTIFICATION_DISPATCH_PERMISSION);
-  // Start, stop, restart and parameters need micro-services::update (FEA-09)
+  // Start, stop and restart need micro-services::update; editing service
+  // parameters also requires configurations::update on the server.
   const canUpdate = can(MICRO_SERVICE_UPDATE_PERMISSION);
+  const canEditConfigs = canUpdate && can(CONFIGURATION_UPDATE_PERMISSION);
   const [announcement, setAnnouncement] = useState<AnnouncementDraft | null>(
     null,
   );
@@ -250,7 +253,7 @@ const MicroServiceListPageComponent: FC = () => {
             selectedConfigService.serviceName
           }
           onHide={() => setSelectedConfigService(undefined)}
-          readOnly={!canUpdate}
+          readOnly={!canEditConfigs}
         />
       ) : null}
 

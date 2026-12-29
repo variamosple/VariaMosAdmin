@@ -406,4 +406,100 @@ describe("MicroServiceListPage Integration", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  describe("service configuration modal permissions", () => {
+    beforeEach(() => {
+      server.use(
+        http.get("*/v1/micro-services/:serviceName/configurations", () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: 1,
+                serviceName: "service-a",
+                key: "PORT",
+                value: "4000",
+                type: "number",
+                isSecret: false,
+                isReadOnly: false,
+              },
+              {
+                id: 2,
+                serviceName: "service-a",
+                key: "DB_PASSWORD",
+                value: "********",
+                type: "string",
+                isSecret: true,
+                isReadOnly: false,
+              },
+            ],
+          }),
+        ),
+        http.get("*/v1/micro-services/:serviceName/audit-logs", () =>
+          HttpResponse.json({ data: [] }),
+        ),
+      );
+    });
+
+    it("opens the configuration modal read-only when only micro-services::update is granted", async () => {
+      session.permissions = ["micro-services::update"];
+      const { user } = renderPage(<MicroServiceListPage />);
+      expect(await screen.findByText("Service A")).toBeInTheDocument();
+
+      // Lifecycle actions remain available with micro-services::update
+      expect(screen.getByTitle("Restart Service")).toBeInTheDocument();
+
+      const [configureBtn] = screen.getAllByTitle(
+        "Configure service parameters",
+      );
+      await user.click(configureBtn as HTMLElement);
+
+      expect(await screen.findByText("PORT")).toBeInTheDocument();
+      expect(screen.getByText("DB_PASSWORD")).toBeInTheDocument();
+      expect(screen.queryByTitle("Edit parameter")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Add parameter/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("opens the configuration modal read-only when only configurations::update is granted", async () => {
+      session.permissions = ["micro-services::query", "configurations::update"];
+      const { user } = renderPage(<MicroServiceListPage />);
+      expect(await screen.findByText("Service A")).toBeInTheDocument();
+
+      expect(screen.queryByTitle("Restart Service")).not.toBeInTheDocument();
+
+      const [configureBtn] = screen.getAllByTitle(
+        "Configure service parameters",
+      );
+      await user.click(configureBtn as HTMLElement);
+
+      expect(await screen.findByText("PORT")).toBeInTheDocument();
+      expect(screen.queryByTitle("Edit parameter")).not.toBeInTheDocument();
+    });
+
+    it("allows editing non-secret parameters only when both micro-services::update and configurations::update are granted", async () => {
+      session.permissions = [
+        "micro-services::update",
+        "configurations::update",
+      ];
+      const { user } = renderPage(<MicroServiceListPage />);
+      expect(await screen.findByText("Service A")).toBeInTheDocument();
+
+      const [configureBtn] = screen.getAllByTitle(
+        "Configure service parameters",
+      );
+      await user.click(configureBtn as HTMLElement);
+
+      expect(await screen.findByText("PORT")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Edit PORT" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Edit DB_PASSWORD" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Add parameter/i }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });
