@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { GeoChartData } from "../domain/Entity/Metric";
 import contract from "./fixtures/yearly-visits.contract.json" with {
@@ -17,21 +17,7 @@ const yearlyVisits: GeoChartData = Object.fromEntries(
   ]),
 );
 
-// The map follows the width of its frame, which jsdom does not measure
-class StillResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
 describe("GeoChart", () => {
-  beforeEach(() => {
-    vi.stubGlobal("ResizeObserver", StillResizeObserver);
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("shows the visits of a year by country, and of another year on demand", async () => {
     render(
       <GeoChart
@@ -60,9 +46,7 @@ describe("GeoChart", () => {
     ).toBeInTheDocument();
   });
 
-  it("reads the answer of the service's contract, and says the visits of no known country (EV-150)", async () => {
-    // The same file as variamos_ms_admin's contract test
-    // (src/EntryPoints/contracts/fixtures): a change there is copied here
+  it("reads the answer of the service's contract, and says the visits of no known country", async () => {
     render(
       <GeoChart
         metric={{
@@ -105,7 +89,7 @@ describe("GeoChart", () => {
     expect(screen.queryByText(/No recognized country/)).toBeNull();
   });
 
-  it("draws the countries without Antarctica, as the map of 2.x", () => {
+  it("draws countries without Antarctica and shades visited countries", () => {
     const { container } = render(
       <GeoChart
         metric={{
@@ -118,10 +102,60 @@ describe("GeoChart", () => {
       />,
     );
 
+    const france = container.querySelector(
+      "[data-map-layer='countries'] path[data-country='fr']",
+    );
+    const colombia = container.querySelector(
+      "[data-map-layer='countries'] path[data-country='co']",
+    );
+    expect(france).not.toBeNull();
+    expect(france?.getAttribute("fill")).toBe("rgb(28, 92, 158)");
+    expect(colombia?.getAttribute("fill")).toBe("#e9ecef");
+    expect(container.querySelector("path[data-country='aq']")).toBeNull();
+  });
+
+  it("shows country visit counts on hover and keyboard focus", () => {
+    const { container } = render(
+      <GeoChart
+        metric={{
+          id: "yearly_visits",
+          title: "Yearly visits",
+          chartType: "geo",
+          defaultFilter: "2026",
+          data: {
+            "2026": [
+              ["CO", 120],
+              ["FR", 1],
+            ],
+          },
+        }}
+      />,
+    );
+
+    const colombia = container.querySelector("path[data-country='co']");
+    const france = container.querySelector("path[data-country='fr']");
+    expect(colombia).not.toBeNull();
+    expect(france).not.toBeNull();
+
+    if (colombia) fireEvent.mouseEnter(colombia);
     expect(
-      container.querySelector("[data-map-layer='countries'] path"),
-    ).not.toBeNull();
-    expect(container.querySelector(".worldmap__antarctica")).toBeNull();
+      screen.getByText("Colombia: 120 visits", { selector: "span" }),
+    ).toBeInTheDocument();
+
+    if (colombia) fireEvent.mouseLeave(colombia);
+    expect(
+      screen.getByText("Hover or focus a country to inspect visits."),
+    ).toBeInTheDocument();
+
+    if (france) fireEvent.focus(france);
+    expect(
+      screen.getByText("France: 1 visit", { selector: "span" }),
+    ).toBeInTheDocument();
+
+    if (france) fireEvent.blur(france);
+    expect(
+      screen.getByText("Hover or focus a country to inspect visits."),
+    ).toBeInTheDocument();
   });
 
   it("counts the visits of every unknown row", () => {
