@@ -3,8 +3,10 @@ import { toErrorResponse } from "@/shared/api/toErrorResponse";
 import type { Country } from "@/shared/domain/Entity/Country";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 
-export const queryCountries = (): Promise<ResponseModel<Country[]>> => {
-  return ADMIN_CLIENT.get("/v1/countries")
+export const queryCountries = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<Country[]>> => {
+  return ADMIN_CLIENT.get("/v1/countries", { signal })
     .then((response) => response.data)
     .catch((error) =>
       toErrorResponse(

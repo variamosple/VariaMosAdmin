@@ -10,9 +10,10 @@ import { foundRoleSchema, roleSchema, rolesSchema } from "./roleSchemas";
 
 export const queryRoles = (
   filter: RolesFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Role[]>> => {
   const failure = "Error when trying to query roles, please try again later.";
-  return ADMIN_CLIENT.get("/v1/roles", { params: filter })
+  return ADMIN_CLIENT.get("/v1/roles", { params: filter, signal })
     .then((response) => parseResponse(rolesSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -21,9 +22,12 @@ export const queryRoles = (
 const ROLE_CHOICES_PAGE_SIZE = MAX_PAGE_SIZE;
 
 /** The roles offered as a choice, for example as the audience of a message. */
-export const queryRoleChoices = (): Promise<ResponseModel<Role[]>> =>
+export const queryRoleChoices = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<Role[]>> =>
   queryRoles(
     new RolesFilter({ pageNumber: 1, pageSize: ROLE_CHOICES_PAGE_SIZE }),
+    signal,
   );
 
 export const createRole = (request: Role): Promise<ResponseModel<Role>> => {

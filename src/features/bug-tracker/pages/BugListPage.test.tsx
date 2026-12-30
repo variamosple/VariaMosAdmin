@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSession } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
@@ -7,6 +7,7 @@ import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { ADMIN_CLIENT } from "@/shared/infrastructure/AxiosConfig";
 import { itemAt } from "@/shared/tests/itemAt";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { BugListPage } from "./BugListPage";
 
 const givePermissions = (permissions: string[]) =>

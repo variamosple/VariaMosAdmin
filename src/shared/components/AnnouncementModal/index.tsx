@@ -17,6 +17,7 @@ import {
   dispatchNotification,
 } from "@/features/notifications-admin/api/NotificationsAdminRepository";
 import { queryRoleChoices } from "@/features/role-management/api/RoleRepository";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
 import { RoleCheckboxList } from "@/shared/components/RoleCheckboxList";
@@ -50,6 +51,8 @@ type Audience = "broadcast" | "role";
 // announcements go to the whole site. One load each time "Some roles" is
 // chosen: after a failure only Retry loads again, else a refused or broken
 // read was asked again at once, without end (FRS-01)
+const ROLE_CHOICES_STALE_TIME_MS = 5 * 60_000;
+
 const useAnnouncementRoles = (audience: Audience) => {
   const {
     items: roles,
@@ -57,7 +60,10 @@ const useAnnouncementRoles = (audience: Audience) => {
     loading,
     error,
     load,
-  } = useLoadedList(queryRoleChoices, "The roles could not be loaded.");
+  } = useLoadedList(queryRoleChoices, "The roles could not be loaded.", {
+    queryKey: queryKeys.lookups.roleChoices(),
+    staleTime: ROLE_CHOICES_STALE_TIME_MS,
+  });
   const askedRef = useRef(false);
 
   useEffect(() => {

@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { HttpResponse, http } from "msw";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import * as AuthRepository from "../../api/AuthRepository";
 import { ResetPasswordPage } from "./index";
 

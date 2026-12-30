@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import {
   type Dispatch,
@@ -8,8 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { isOneOf } from "@/shared/domain/Value/isOneOf";
 import { readPage, useListParams } from "@/shared/hooks/useListQueryState";
+import { unwrapQueryResponse } from "@/shared/infrastructure/queryClient";
 import {
   addBugNote,
   type BugStatusChange,
@@ -68,23 +71,33 @@ const paramsFor = (tab: BugTab, filter: BugFilter, page: number) => {
   return params;
 };
 
+const BUG_OPTIONS_STALE_TIME_MS = 10 * 60_000;
+
 // The repositories and categories the filters and the form offer
 const useBugOptions = () => {
-  const [repos, setRepos] = useState<string[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
+  const { data: repos = [] } = useQuery({
+    queryKey: queryKeys.lookups.bugRepos(),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await queryBugRepos(signal),
+        "Error when trying to query bug repositories.",
+      );
+      return response.data ?? [];
+    },
+    staleTime: BUG_OPTIONS_STALE_TIME_MS,
+  });
 
-  useEffect(() => {
-    void queryBugRepos().then((res) => {
-      if (!res.errorCode) {
-        setRepos(res.data || []);
-      }
-    });
-    void queryCategories().then((res) => {
-      if (!res.errorCode) {
-        setCategories(res.data || []);
-      }
-    });
-  }, []);
+  const { data: categories = [] } = useQuery({
+    queryKey: queryKeys.lookups.bugCategories(),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await queryCategories(signal),
+        "Error when trying to query bug categories.",
+      );
+      return response.data ?? [];
+    },
+    staleTime: BUG_OPTIONS_STALE_TIME_MS,
+  });
 
   return { repos, categories };
 };

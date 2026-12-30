@@ -90,12 +90,13 @@ export const searchRecipientUsers = (
 };
 
 /** The roles a notification can be sent to, with the dispatch permission. */
-export const queryRecipientRoles = (): Promise<
-  ResponseModel<RecipientRole[]>
-> => {
+export const queryRecipientRoles = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<RecipientRole[]>> => {
   const failure = "The roles could not be loaded.";
   return ADMIN_CLIENT.get("/v1/admin/notifications/recipients/roles", {
     params: { pageNumber: 1, pageSize: RECIPIENT_ROLES_PAGE_SIZE },
+    signal,
   })
     .then((response) =>
       parseResponse(recipientRolesSchema, response.data, failure),

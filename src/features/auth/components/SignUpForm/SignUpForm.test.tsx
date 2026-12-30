@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useSession } from "@variamosple/variamos-components";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { SignUpForm } from "./index";
 
 // Mock @variamosple/variamos-components
