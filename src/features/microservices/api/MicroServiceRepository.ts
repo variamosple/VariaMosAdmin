@@ -88,6 +88,7 @@ export const stopMicroservice = (
 
 export const getMicroServiceConfigurations = (
   serviceName: string,
+  signal?: AbortSignal,
 ): Promise<
   ResponseModel<
     import("../domain/Entity/MicroService").MicroServiceConfigItem[]
@@ -96,6 +97,7 @@ export const getMicroServiceConfigurations = (
   const failure = "Unexpected error";
   return ADMIN_CLIENT.get(
     apiPath`/v1/micro-services/${serviceName}/configurations`,
+    { signal },
   )
     .then((response) =>
       parseResponse(configItemsSchema, response.data, failure),
@@ -122,6 +124,7 @@ export const updateMicroServiceConfiguration = (
 export const getMicroServiceAuditLogs = (
   serviceName: string,
   limit = 50,
+  signal?: AbortSignal,
 ): Promise<
   ResponseModel<
     import("../domain/Entity/MicroService").MicroServiceAuditEntry[]
@@ -131,6 +134,7 @@ export const getMicroServiceAuditLogs = (
     apiPath`/v1/micro-services/${serviceName}/audit-logs`,
     {
       params: { limit },
+      signal,
     },
   )
     .then((response) => response.data)

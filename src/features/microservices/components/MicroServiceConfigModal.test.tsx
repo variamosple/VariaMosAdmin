@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResponseModel } from "@variamosple/variamos-components";
 import { describe, expect, it, vi } from "vitest";
 import { itemAt } from "@/shared/tests/itemAt";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import * as MicroServiceRepository from "../api/MicroServiceRepository";
 import type {
   MicroServiceAuditEntry,

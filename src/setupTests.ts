@@ -7,10 +7,14 @@ import { TextDecoder, TextEncoder } from "node:util";
 
 import "@testing-library/jest-dom/vitest";
 
+import { notifyManager } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { vi } from "vitest";
-import { resetTimeZone } from "./shared/hooks/useTimeZone";
 import { server } from "./shared/tests/mocks/server";
+
+// Flush query cache notifications on microtasks in jsdom tests so React `act()`
+// captures cache updates deterministically without stray setTimeout(0) ticks.
+notifyManager.setScheduler(queueMicrotask);
 
 Object.defineProperty(globalThis, "TextEncoder", {
   value: TextEncoder,
@@ -138,7 +142,6 @@ window.getComputedStyle = function (elt, ...args) {
 // A request with no handler fails the test: it would reach the network
 // (TST-FRONT-06). A test that expects one declares it with server.use.
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-beforeEach(() => resetTimeZone());
 afterEach(() => server.resetHandlers());
 
 // A React warning fails the test (TST-FRONT-05): an update outside act(), an

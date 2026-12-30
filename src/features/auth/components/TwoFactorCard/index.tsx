@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DialogErrorBoundary,
   isUnsavedInput,
@@ -5,14 +6,7 @@ import {
   useDiscardConfirmation,
 } from "@variamosple/variamos-components";
 import { QRCodeSVG } from "qrcode.react";
-import {
-  type FC,
-  type SubmitEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import { type FC, type SubmitEvent, useCallback, useId, useState } from "react";
 import {
   Alert,
   Badge,
@@ -23,7 +17,12 @@ import {
   Spinner,
 } from "react-bootstrap";
 import { ErrorCodes } from "@/shared/api/errorCodes";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
+import {
+  ApiQueryError,
+  unwrapQueryResponse,
+} from "@/shared/infrastructure/queryClient";
 import {
   confirmMfaEnrollment,
   disableMfa,
@@ -101,31 +100,49 @@ const downloadCodes = (codes: string[]) => {
 
 // The two-factor state of the account, read again after each change
 const useMfaStatus = () => {
-  const [status, setStatus] = useState<MfaStatus | null>(null);
-  const [load, setLoad] = useState<Load>("loading");
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: queryKeys.mfa.status(),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await getMfaStatus(signal),
+        "Could not read the two-factor authentication status.",
+      );
+      if (!response.data) {
+        throw new ApiQueryError(
+          "Could not read the two-factor authentication status.",
+          500,
+        );
+      }
+      return response.data;
+    },
+    staleTime: 0,
+  });
 
   const refresh = useCallback(() => {
-    void getMfaStatus().then((response) => {
-      if (response.errorCode || !response.data) {
-        setStatus(null);
-        setLoad(isRefused(response.errorCode) ? "refused" : "failed");
-        return;
-      }
-      setStatus(response.data);
-      setLoad("ready");
-    });
-  }, []);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.mfa.all });
+  }, [queryClient]);
 
   const retry = () => {
-    setLoad("loading");
-    refresh();
+    void query.refetch();
   };
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  let load: Load = "loading";
+  if (query.isSuccess) {
+    load = "ready";
+  } else if (query.isError) {
+    load =
+      query.error instanceof ApiQueryError && isRefused(query.error.errorCode)
+        ? "refused"
+        : "failed";
+  }
 
-  return { status, load, refresh, retry };
+  return {
+    status: query.isSuccess ? query.data : null,
+    load,
+    refresh,
+    retry,
+  };
 };
 
 // The dialog: its step, what is typed, and the request under way

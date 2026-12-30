@@ -15,6 +15,7 @@ vi.mock("@variamosple/variamos-components", async () => {
     SessionProvider: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="mock-session-provider">{children}</div>
     ),
+    useSession: () => ({ user: null }),
     AuthWrapper: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="mock-auth-wrapper">{children}</div>
     ),

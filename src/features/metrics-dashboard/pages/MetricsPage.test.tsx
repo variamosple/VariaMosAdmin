@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { MetricsPage } from "./MetricsPage";
 
 vi.mock("@variamosple/variamos-components", async () => ({

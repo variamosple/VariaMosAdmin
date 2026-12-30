@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { itemAt } from "@/shared/tests/itemAt";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import type { AccessEntry, ActivityEntry } from "../domain/JournalEntry";
 import { JournalPage } from "./JournalPage";
 

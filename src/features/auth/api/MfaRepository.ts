@@ -26,9 +26,11 @@ import {
 const asResponse = <T>(data: Partial<ResponseModel<T>>): ResponseModel<T> =>
   Object.assign(new ResponseModel<T>(), data);
 
-export const getMfaStatus = (): Promise<ResponseModel<MfaStatus>> => {
+export const getMfaStatus = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<MfaStatus>> => {
   const failure = "Could not read the two-factor authentication status.";
-  return ADMIN_CLIENT.get("/auth/mfa")
+  return ADMIN_CLIENT.get("/auth/mfa", { signal })
     .then((response) => parseResponse(mfaStatusSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

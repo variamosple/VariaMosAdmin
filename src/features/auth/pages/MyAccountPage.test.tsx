@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useSession } from "@variamosple/variamos-components";
@@ -6,6 +6,7 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { MyAccountPage } from "./MyAccountPage";
 
 const pushToast = vi.fn();

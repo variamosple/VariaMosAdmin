@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResponseModel } from "@variamosple/variamos-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as NotificationsAdminRepository from "@/features/notifications-admin/api/NotificationsAdminRepository";
 import * as PreferencesRepository from "@/shared/api/PreferencesRepository";
 import { ToastProvider } from "@/shared/context/ToastContext";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import * as ConfigurationRepository from "../api/ConfigurationRepository";
 import * as ScheduledChangeRepository from "../api/ScheduledChangeRepository";
 import type { Configuration } from "../domain/Entity/Configuration";
