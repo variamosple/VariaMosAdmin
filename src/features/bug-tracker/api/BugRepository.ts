@@ -153,18 +153,22 @@ export const setBugAssignees = (
     .catch((error) => toErrorResponse(error, failure));
 };
 
-export const queryBugRepos = (): Promise<ResponseModel<string[]>> => {
+export const queryBugRepos = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<string[]>> => {
   const failure =
     "Error when trying to query bug repositories, please try again later.";
-  return ADMIN_CLIENT.get("/bugs/repos")
+  return ADMIN_CLIENT.get("/bugs/repos", { signal })
     .then((response) => parseResponse(textsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
 
-export const queryCategories = (): Promise<ResponseModel<string[]>> => {
+export const queryCategories = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<string[]>> => {
   const failure =
     "Error when trying to query bug categories, please try again later.";
-  return ADMIN_CLIENT.get("/bugs/categories")
+  return ADMIN_CLIENT.get("/bugs/categories", { signal })
     .then((response) => parseResponse(textsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

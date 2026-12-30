@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResponseModel } from "@variamosple/variamos-components";
 import * as NotificationsAdminRepository from "@/features/notifications-admin/api/NotificationsAdminRepository";
 import * as RoleRepository from "@/features/role-management/api/RoleRepository";
 import type { Role } from "@/features/role-management/domain/Entity/Role";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { AnnouncementModal } from ".";
 
 vi.mock("@variamosple/variamos-components", async () =>

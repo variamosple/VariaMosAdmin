@@ -1,52 +1,45 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { useQuery } from "@variamosple/variamos-components";
+import { ResponseModel } from "@variamosple/variamos-components";
+import * as CountriesRepository from "@/shared/api/CountriesRepository";
+import type { Country } from "@/shared/domain/Entity/Country";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { PersonalInformationUpdateForModal } from "./index";
 
-// Mock @variamosple/variamos-components completely
-vi.mock("@variamosple/variamos-components", async () => {
-  return {
-    // The unsaved input and the discard confirmation of the forms
-    ...(await (
-      await import("@/shared/tests/mocks/variamosComponents")
-    ).formInput()),
-    useQuery: vi.fn(),
-    ResponseModel: class ResponseModel {
-      errorCode?: number | null;
-      message?: string;
-      constructor(code?: number | null, msg?: string) {
-        this.errorCode = code;
-        this.message = msg;
-      }
-    },
-  };
-});
+vi.mock("@variamosple/variamos-components", async () =>
+  (
+    await import("@/shared/tests/mocks/variamosComponents")
+  ).variamosComponents(),
+);
+
+const okCountries = (items: Country[]) => {
+  const response = new ResponseModel<Country[]>("query");
+  response.data = items;
+  return response;
+};
 
 describe("PersonalInformationUpdateForModal Component", () => {
-  const useQueryMock = useQuery as import("vitest").Mock;
-  const mockLoadData = vi.fn();
   const mockOnSubmit = vi.fn();
   const mockOnClose = vi.fn();
 
-  const mockCountries = [
-    { code: "CO", name: "Colombia" },
-    { code: "US", name: "United States" },
+  const mockCountries: Country[] = [
+    { code: "CO", name: "Colombia", latitude: 4.57, longitude: -74.29 },
+    { code: "US", name: "United States", latitude: 37.09, longitude: -95.71 },
   ];
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    // Default mock implementation for useQuery
-    useQueryMock.mockReturnValue({
-      data: mockCountries,
-      isLoading: false,
-      isLoaded: true,
-      loadData: mockLoadData,
-    });
+    vi.spyOn(CountriesRepository, "queryCountries").mockResolvedValue(
+      okCountries(mockCountries),
+    );
   });
 
-  it("does not render when showModal is false", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("does not render or fetch countries when showModal is false", () => {
     render(
       <PersonalInformationUpdateForModal
         onUpdatePersonalInformationSubmit={mockOnSubmit}
@@ -56,18 +49,19 @@ describe("PersonalInformationUpdateForModal Component", () => {
       />,
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(CountriesRepository.queryCountries).not.toHaveBeenCalled();
   });
 
-  // FRS-19: an empty list without a word, and no new try, hid the failure
   it("says why the countries could not be loaded, and loads them again on Retry", async () => {
-    mockLoadData.mockResolvedValue(undefined);
-    useQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isLoaded: true,
-      error: "The countries could not be loaded.",
-      loadData: mockLoadData,
-    });
+    vi.spyOn(CountriesRepository, "queryCountries")
+      .mockResolvedValueOnce(
+        new ResponseModel<Country[]>("query").withError(
+          500,
+          "The countries could not be loaded.",
+        ),
+      )
+      .mockResolvedValueOnce(okCountries(mockCountries));
+
     render(
       <PersonalInformationUpdateForModal
         onUpdatePersonalInformationSubmit={mockOnSubmit}
@@ -78,21 +72,17 @@ describe("PersonalInformationUpdateForModal Component", () => {
     );
 
     expect(
-      screen.getByText("The countries could not be loaded."),
+      await screen.findByText("The countries could not be loaded."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(mockLoadData).toHaveBeenCalledWith(null);
+    expect(
+      await screen.findByRole("option", { name: "Colombia" }),
+    ).toBeInTheDocument();
+    expect(CountriesRepository.queryCountries).toHaveBeenCalledTimes(2);
   });
 
-  it("renders modal structure and calls loadData if countries not loaded", async () => {
-    useQueryMock.mockReturnValue({
-      data: [],
-      isLoading: false,
-      isLoaded: false,
-      loadData: mockLoadData,
-    });
-
+  it("renders modal structure and fetches countries when opened", async () => {
     render(
       <PersonalInformationUpdateForModal
         onUpdatePersonalInformationSubmit={mockOnSubmit}
@@ -104,16 +94,16 @@ describe("PersonalInformationUpdateForModal Component", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Personal information update")).toBeInTheDocument();
-    expect(mockLoadData).toHaveBeenCalledWith(null);
+    expect(
+      await screen.findByRole("option", { name: "Colombia" }),
+    ).toBeInTheDocument();
+    expect(CountriesRepository.queryCountries).toHaveBeenCalledOnce();
   });
 
   it("shows loading message while loading countries", () => {
-    useQueryMock.mockReturnValue({
-      data: [],
-      isLoading: true,
-      isLoaded: false,
-      loadData: mockLoadData,
-    });
+    vi.spyOn(CountriesRepository, "queryCountries").mockReturnValue(
+      new Promise(() => {}),
+    );
 
     render(
       <PersonalInformationUpdateForModal
@@ -141,18 +131,16 @@ describe("PersonalInformationUpdateForModal Component", () => {
       />,
     );
 
-    const select = screen.getByRole("combobox", {
+    const select = await screen.findByRole("combobox", {
       name: /select your country/i,
     });
     expect(select).toBeInTheDocument();
     expect(select).toHaveValue("US");
 
-    // Change value
     const user = userEvent.setup();
     await user.selectOptions(select, "CO");
     expect(select).toHaveValue("CO");
 
-    // Submit
     fireEvent.submit(
       screen.getByRole("button", { name: /update information/i }),
     );
@@ -181,7 +169,7 @@ describe("PersonalInformationUpdateForModal Component", () => {
     );
 
     const user = userEvent.setup();
-    const select = screen.getByRole("combobox", {
+    const select = await screen.findByRole("combobox", {
       name: /select your country/i,
     });
     await user.selectOptions(select, "CO");
@@ -210,7 +198,7 @@ describe("PersonalInformationUpdateForModal Component", () => {
     expect(mockOnClose).toHaveBeenCalledOnce();
   });
 
-  it("shows spinner on submit button when isLoading is true", () => {
+  it("shows spinner on submit button when isLoading is true", async () => {
     render(
       <PersonalInformationUpdateForModal
         onUpdatePersonalInformationSubmit={mockOnSubmit}
@@ -220,11 +208,11 @@ describe("PersonalInformationUpdateForModal Component", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /cancel/i })).toBeDisabled();
+    await screen.findByRole("combobox", { name: /select your country/i });
     expect(screen.getByRole("button", { name: /cancel/i })).toBeDisabled();
   });
 
-  it("asks before Cancel drops another country (UX-08)", async () => {
+  it("asks before Cancel drops another country", async () => {
     const user = userEvent.setup();
     render(
       <PersonalInformationUpdateForModal
@@ -237,7 +225,7 @@ describe("PersonalInformationUpdateForModal Component", () => {
     );
 
     await user.selectOptions(
-      screen.getByRole("combobox", { name: /select your country/i }),
+      await screen.findByRole("combobox", { name: /select your country/i }),
       "CO",
     );
     await user.click(screen.getByRole("button", { name: /cancel/i }));

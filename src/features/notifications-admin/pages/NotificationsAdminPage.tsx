@@ -23,6 +23,7 @@ import {
   Spinner,
 } from "react-bootstrap";
 import { Megaphone, People, Person, Send } from "react-bootstrap-icons";
+import { queryKeys } from "@/shared/api/queryKeys";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import { RoleCheckboxList } from "@/shared/components/RoleCheckboxList";
 import { useLoadedList } from "@/shared/hooks/useLoadedList";
@@ -47,6 +48,8 @@ type Feedback = { type: "success" | "danger"; message: string };
 // Users are searched on the server by the picker (UX-03); roles are few,
 // they are loaded once. Both lists need only the dispatch permission of the
 // page, not the management of the accounts and roles (FEA-11, ADR-0105)
+const RECIPIENT_ROLES_STALE_TIME_MS = 5 * 60_000;
+
 const useRoleOptions = () => {
   const {
     items: roles,
@@ -54,7 +57,10 @@ const useRoleOptions = () => {
     loading,
     error,
     load,
-  } = useLoadedList(queryRecipientRoles, "The roles could not be loaded.");
+  } = useLoadedList(queryRecipientRoles, "The roles could not be loaded.", {
+    queryKey: queryKeys.lookups.recipientRoles(),
+    staleTime: RECIPIENT_ROLES_STALE_TIME_MS,
+  });
 
   useEffect(() => {
     void load();

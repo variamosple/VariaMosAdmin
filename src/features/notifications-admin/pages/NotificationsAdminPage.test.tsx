@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   hasUnsavedInput,
@@ -6,6 +6,7 @@ import {
   useSession,
 } from "@variamosple/variamos-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import {
   countNotificationRecipients,
   dispatchNotification,

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
   type RoleSortField,
   RolesFilter,
 } from "@/features/role-management/domain/Entity/RolesFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import {
   keptSort,
@@ -171,10 +173,16 @@ export const useRoleList = () => {
     rolesFromParams,
   );
 
+  const queryClient = useQueryClient();
   const { setIsCreating, setIsEditing, ...dialogs } = useRoleDialogs();
   const changes = useRoleChanges(
     { ...dialogs, setIsCreating, setIsEditing },
-    () => onPageChange(currentPage),
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.lookups.rolesAll,
+      });
+      onPageChange(currentPage);
+    },
   );
 
   return {

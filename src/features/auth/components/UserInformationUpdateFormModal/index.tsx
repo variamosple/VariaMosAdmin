@@ -1,17 +1,50 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   type ResponseModel,
   useDiscardConfirmation,
-  useQuery,
 } from "@variamosple/variamos-components";
 import { type FC, useEffect, useId, useState } from "react";
 import { Alert, Button, Form, Modal, Spinner } from "react-bootstrap";
 import { type SubmitHandler, useForm } from "react-hook-form";
 import type { PersonalInformationUpdate } from "@/features/user-management/domain/Entity/PersonalInformationUpdate";
 import { queryCountries } from "@/shared/api/CountriesRepository";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { withDialogBoundary } from "@/shared/components/DialogBoundary";
 import { ClosingFooter } from "@/shared/components/FormModal/ClosingFooter";
-import type { Country } from "@/shared/domain/Entity/Country";
 import { useFormHoldsInput } from "@/shared/hooks/useFormHoldsInput";
+import { unwrapQueryResponse } from "@/shared/infrastructure/queryClient";
+
+const COUNTRIES_STALE_TIME_MS = 30 * 60_000;
+const COUNTRIES_FAILURE = "The countries could not be loaded.";
+
+const useCountriesQuery = (enabled: boolean) => {
+  const {
+    data: countries = [],
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.lookups.countries(),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await queryCountries(signal),
+        COUNTRIES_FAILURE,
+      );
+      return response.data ?? [];
+    },
+    enabled,
+    staleTime: COUNTRIES_STALE_TIME_MS,
+  });
+  const countriesError = error instanceof Error ? error.message : null;
+  const countriesBusy = isLoading || (isFetching && Boolean(countriesError));
+  return {
+    countries,
+    countriesBusy,
+    countriesError,
+    refetchCountries: refetch,
+  };
+};
 
 export interface PersonalInformationUpdateForModalProps {
   onUpdatePersonalInformationSubmit: (
@@ -32,16 +65,8 @@ const PersonalInformationUpdateForModalDialog: FC<
   isLoading,
   defaultValue,
 }) => {
-  const {
-    data: countries = [],
-    isLoading: isLoadingCountries,
-    isLoaded: areCountriesLoaded,
-    error: countriesError,
-    loadData,
-  } = useQuery<null, Country[]>({
-    queryFunction: queryCountries,
-    initialFilter: null,
-  });
+  const { countries, countriesBusy, countriesError, refetchCountries } =
+    useCountriesQuery(showModal);
 
   const form = useForm<PersonalInformationUpdate>();
   const {
@@ -82,12 +107,6 @@ const PersonalInformationUpdateForModalDialog: FC<
   });
 
   useEffect(() => {
-    if (showModal && !isLoadingCountries && !areCountriesLoaded) {
-      void loadData(null);
-    }
-  }, [showModal, loadData, isLoadingCountries, areCountriesLoaded]);
-
-  useEffect(() => {
     if (showModal) {
       reset({ ...defaultValue });
     }
@@ -118,8 +137,8 @@ const PersonalInformationUpdateForModalDialog: FC<
               Country
             </Form.Label>
 
-            {/* A failed list says why, with a new try (FRS-19) */}
-            {countriesError && !isLoadingCountries ? (
+            {/* A failed list says why, with a new try */}
+            {countriesError && !countriesBusy ? (
               <Alert
                 variant="danger"
                 className="py-2 mb-2 d-flex align-items-center gap-2"
@@ -129,14 +148,14 @@ const PersonalInformationUpdateForModalDialog: FC<
                   size="sm"
                   variant="outline-danger"
                   className="ms-auto"
-                  onClick={() => void loadData(null)}
+                  onClick={() => void refetchCountries()}
                 >
                   Retry
                 </Button>
               </Alert>
             ) : null}
 
-            {isLoadingCountries ? (
+            {countriesBusy ? (
               <span className="d-block">Loading Countries...</span>
             ) : (
               <Form.Select
