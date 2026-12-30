@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResponseModel } from "@variamosple/variamos-components";
 import * as PreferencesRepository from "@/shared/api/PreferencesRepository";
 import { browserTimeZone } from "@/shared/domain/TimeZone";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { TimeZoneSetting } from "./index";
 
 const pushToast = vi.fn();

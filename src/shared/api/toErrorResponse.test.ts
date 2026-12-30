@@ -1,4 +1,9 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
+import {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosResponse,
+  CanceledError,
+} from "axios";
 import {
   SESSION_REFUSED_TEXTS,
   SYSTEM_ERROR_MESSAGE,
@@ -195,5 +200,15 @@ describe("toErrorResponse", () => {
 
     expect(response.errorCode).toBe(500);
     expect(response.message).toBe("Could not load the roles.");
+  });
+
+  it("rethrows cancelled Axios requests and AbortError without logging", () => {
+    const canceled = new CanceledError("aborted");
+    expect(() => toErrorResponse(canceled, "Fallback")).toThrow(canceled);
+
+    const aborted = new DOMException("aborted", "AbortError");
+    expect(() => toErrorResponse(aborted, "Fallback")).toThrow(aborted);
+
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

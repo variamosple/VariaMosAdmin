@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@variamosple/variamos-components";
 import { type FC, useState } from "react";
 import { Alert, Button, Card, Spinner } from "react-bootstrap";
@@ -14,6 +15,7 @@ import { requestSignOutEverywhere } from "../../api/AuthRepository";
 export const SignOutEverywhere: FC = () => {
   const { logout, checkSession } = useSession();
   const { pushToast } = useToast();
+  const queryClient = useQueryClient();
   const [isAsking, setIsAsking] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
@@ -28,6 +30,8 @@ export const SignOutEverywhere: FC = () => {
         setErrorMessage(response.message);
         return;
       }
+      void queryClient.cancelQueries();
+      queryClient.clear();
       pushToast({
         title: "Signed out everywhere",
         message: "Every session of your account has ended, this one included.",

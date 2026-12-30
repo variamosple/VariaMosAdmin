@@ -48,17 +48,28 @@ const unansweredMessage = (
     ? UNREACHABLE_MESSAGE
     : errorMessageOf(status, undefined, detailOf(data));
 
+export const isCancelledRequest = (
+  error: Error | object | null | undefined,
+): boolean =>
+  axios.isCancel(error) ||
+  (error instanceof DOMException && error.name === "AbortError");
+
 /**
  * The ResponseModel for a failed request. Its errorCode is always set, so a
  * failure can never be read as a success, and its message comes from the
- * message table (T-16). A 401 of a private page says that the session is
- * being confirmed and the input kept; on a sign-in page, it is about the
- * form, and the API message stays.
+ * message table. A 401 of a private page says that the session is being
+ * confirmed and the input kept; on a sign-in page, it is about the form,
+ * and the API message stays. Cancelled requests are rethrown so query
+ * observers treat them as aborts rather than failures.
  */
 export const toErrorResponse = <T = Record<string, never>>(
   error: Error | object | null | undefined,
   fallbackMessage: string,
 ): ResponseModel<T> => {
+  if (isCancelledRequest(error)) {
+    throw error;
+  }
+
   if (!axios.isAxiosError(error)) {
     console.error("Unexpected error:", error);
     return new ResponseModel<T>("APP-ERROR").withError(500, fallbackMessage);

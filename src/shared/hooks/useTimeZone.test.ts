@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { ResponseModel } from "@variamosple/variamos-components";
 import * as PreferencesRepository from "@/shared/api/PreferencesRepository";
 import { browserTimeZone } from "@/shared/domain/TimeZone";
-import { resetTimeZone, useTimeZone } from "./useTimeZone";
+import { createQueryWrapper } from "@/shared/tests/queryTestUtils";
+import { useTimeZone } from "./useTimeZone";
 
 const answer = (timeZone: string | null) => {
   const response = new ResponseModel<{ timeZone: string | null }>("t");
@@ -11,10 +12,6 @@ const answer = (timeZone: string | null) => {
 };
 
 describe("useTimeZone", () => {
-  beforeEach(() => {
-    resetTimeZone();
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -23,8 +20,9 @@ describe("useTimeZone", () => {
     vi.spyOn(PreferencesRepository, "getMyPreferences").mockResolvedValue(
       answer("America/Bogota"),
     );
+    const { Wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useTimeZone());
+    const { result } = renderHook(() => useTimeZone(), { wrapper: Wrapper });
     expect(result.current.isRead).toBe(false);
 
     await waitFor(() => expect(result.current.timeZone).toBe("America/Bogota"));
@@ -46,8 +44,9 @@ describe("useTimeZone", () => {
     const read = vi
       .spyOn(PreferencesRepository, "getMyPreferences")
       .mockResolvedValue(response);
+    const { Wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useTimeZone());
+    const { result } = renderHook(() => useTimeZone(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.isRead).toBe(true));
     expect(read).toHaveBeenCalledOnce();
@@ -59,16 +58,17 @@ describe("useTimeZone", () => {
     const read = vi
       .spyOn(PreferencesRepository, "getMyPreferences")
       .mockResolvedValue(answer("Europe/Paris"));
+    const { Wrapper } = createQueryWrapper();
 
-    const first = renderHook(() => useTimeZone());
-    const second = renderHook(() => useTimeZone());
+    const first = renderHook(() => useTimeZone(), { wrapper: Wrapper });
+    const second = renderHook(() => useTimeZone(), { wrapper: Wrapper });
 
     await waitFor(() => expect(first.result.current.isRead).toBe(true));
     expect(second.result.current.timeZone).toBe("Europe/Paris");
     expect(read).toHaveBeenCalledOnce();
 
     // A later consumer receives the cached value immediately without refetching
-    const third = renderHook(() => useTimeZone());
+    const third = renderHook(() => useTimeZone(), { wrapper: Wrapper });
     expect(third.result.current.isRead).toBe(true);
     expect(third.result.current.timeZone).toBe("Europe/Paris");
     expect(read).toHaveBeenCalledOnce();
@@ -78,12 +78,13 @@ describe("useTimeZone", () => {
     vi.spyOn(PreferencesRepository, "getMyPreferences").mockResolvedValue(
       answer("Europe/Paris"),
     );
+    const { Wrapper } = createQueryWrapper();
 
-    const first = renderHook(() => useTimeZone());
-    const second = renderHook(() => useTimeZone());
+    const first = renderHook(() => useTimeZone(), { wrapper: Wrapper });
+    const second = renderHook(() => useTimeZone(), { wrapper: Wrapper });
     await waitFor(() => expect(first.result.current.isRead).toBe(true));
 
-    act(() => {
+    await act(async () => {
       first.result.current.setChosen("America/New_York");
     });
 
@@ -101,12 +102,13 @@ describe("useTimeZone", () => {
         ),
       )
       .mockResolvedValueOnce(answer("Asia/Tokyo"));
+    const { Wrapper } = createQueryWrapper();
 
-    const first = renderHook(() => useTimeZone());
+    const first = renderHook(() => useTimeZone(), { wrapper: Wrapper });
     await waitFor(() => expect(first.result.current.isRead).toBe(true));
     expect(first.result.current.chosen).toBeNull();
 
-    const second = renderHook(() => useTimeZone());
+    const second = renderHook(() => useTimeZone(), { wrapper: Wrapper });
     await waitFor(() =>
       expect(second.result.current.timeZone).toBe("Asia/Tokyo"),
     );

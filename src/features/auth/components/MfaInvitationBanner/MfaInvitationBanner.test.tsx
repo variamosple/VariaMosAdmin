@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useRouter, useSession } from "@variamosple/variamos-components";
@@ -6,6 +6,7 @@ import { HttpResponse, http } from "msw";
 import { useLocation } from "react-router-dom";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { INVITATION_PAUSE_MS, MfaInvitationBanner, managesOthers } from ".";
 
 vi.mock("react-router-dom", async () => ({ useLocation: vi.fn() }));
@@ -40,8 +41,10 @@ function mfaServer(status: { available: boolean; enabled: boolean }) {
 }
 
 const settle = () =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 20);
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
   });
 
 describe("MfaInvitationBanner", () => {
@@ -141,6 +144,28 @@ describe("MfaInvitationBanner", () => {
 
     expect(await screen.findByText(INVITATION)).toBeInTheDocument();
     vi.restoreAllMocks();
+  });
+
+  it("caches MFA status across route changes instead of refetching on every navigation", async () => {
+    const calls = mfaServer({ available: true, enabled: false });
+    signedInAs(MANAGER);
+    const { rerender } = render(<MfaInvitationBanner />);
+    expect(await screen.findByText(INVITATION)).toBeInTheDocument();
+    expect(calls.count).toBe(1);
+
+    vi.mocked(useLocation).mockReturnValue({
+      pathname: "/users",
+    } as ReturnType<typeof useLocation>);
+    rerender(<MfaInvitationBanner />);
+
+    vi.mocked(useLocation).mockReturnValue({
+      pathname: "/roles",
+    } as ReturnType<typeof useLocation>);
+    rerender(<MfaInvitationBanner />);
+
+    await settle();
+    expect(screen.getByText(INVITATION)).toBeInTheDocument();
+    expect(calls.count).toBe(1);
   });
 });
 

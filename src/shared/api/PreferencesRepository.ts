@@ -16,9 +16,11 @@ const preferencesSchema: z.ZodMiniType<UserPreferences> = z.looseObject({
 
 const PREFERENCES_ROUTE = "/auth/my-account/preferences";
 
-export const getMyPreferences = (): Promise<ResponseModel<UserPreferences>> => {
+export const getMyPreferences = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<UserPreferences>> => {
   const failure = "Your preferences could not be loaded.";
-  return ADMIN_CLIENT.get(PREFERENCES_ROUTE)
+  return ADMIN_CLIENT.get(PREFERENCES_ROUTE, { signal })
     .then((response) =>
       parseResponse(preferencesSchema, response.data, failure),
     )

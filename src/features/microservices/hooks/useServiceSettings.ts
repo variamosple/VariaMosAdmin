@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type SetStateAction, useCallback, useState } from "react";
+import { queryKeys } from "@/shared/api/queryKeys";
+import {
+  ApiQueryError,
+  unwrapQueryResponse,
+} from "@/shared/infrastructure/queryClient";
 import {
   getMicroServiceAuditLogs,
   getMicroServiceConfigurations,
@@ -8,75 +14,94 @@ import type {
   MicroServiceConfigItem,
 } from "../domain/Entity/MicroService";
 
-/** The parameters and the audit trail of a service, read when shown. */
+const CONFIG_LOAD_ERROR = "The parameters of this service cannot be read.";
+
+/**
+ * The parameters and the audit trail of a service, isolated strictly by
+ * `serviceName` in the query cache so switching services or encountering a
+ * failed read can never display another service's configuration.
+ */
 export const useServiceSettings = (show: boolean, serviceName: string) => {
-  const [configs, setConfigs] = useState<MicroServiceConfigItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<MicroServiceAuditEntry[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  // Whether the parameters were read for the active service: a failed read
-  // must never leave another service's parameters editable under the new title
-  const [loaded, setLoaded] = useState<boolean>(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Shared by the edit and the addition of a parameter
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const requestIdRef = useRef(0);
+  const queryClient = useQueryClient();
+  const enabled = show && Boolean(serviceName);
+  const activeScope = enabled ? serviceName : "";
+  const [scopedSaveError, setScopedSaveError] = useState<{
+    scope: string;
+    message: string | null;
+  }>({ scope: "", message: null });
 
-  const load = useCallback(() => {
-    const requestId = ++requestIdRef.current;
-    setLoading(true);
-    setLoadError(null);
-    void Promise.all([
-      getMicroServiceConfigurations(serviceName),
-      getMicroServiceAuditLogs(serviceName),
-    ])
-      .then(([configRes, auditRes]) => {
-        if (requestId !== requestIdRef.current) return;
-        if (configRes.errorCode || !configRes.data) {
-          setConfigs([]);
-          setLoaded(false);
-          setLoadError("The parameters of this service cannot be read.");
-        } else {
-          setConfigs(configRes.data);
-          setLoaded(true);
-        }
-        if (auditRes.data) setAuditLogs(auditRes.data);
-      })
-      .finally(() => {
-        if (requestId === requestIdRef.current) {
-          setLoading(false);
-        }
-      });
-  }, [serviceName]);
+  const setSaveError = useCallback(
+    (message: string | null) => {
+      setScopedSaveError({ scope: activeScope, message });
+    },
+    [activeScope],
+  );
+  const saveError =
+    scopedSaveError.scope === activeScope ? scopedSaveError.message : null;
 
-  useEffect(() => {
-    // Reset state whenever the modal closes or targets a different service
-    // so stale configurations cannot bleed across services
-    requestIdRef.current += 1;
-    setConfigs([]);
-    setAuditLogs([]);
-    setLoaded(false);
-    setLoadError(null);
-    setSaveError(null);
-    setLoading(false);
+  const configsQuery = useQuery({
+    queryKey: queryKeys.serviceSettings.configs(serviceName),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await getMicroServiceConfigurations(serviceName, signal),
+        CONFIG_LOAD_ERROR,
+      );
+      if (!response.data) {
+        throw new ApiQueryError(CONFIG_LOAD_ERROR, 500);
+      }
+      return response.data;
+    },
+    enabled,
+    staleTime: 0,
+  });
 
-    if (show && serviceName) {
-      load();
-    }
+  const auditQuery = useQuery({
+    queryKey: queryKeys.serviceSettings.auditLogs(serviceName),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await getMicroServiceAuditLogs(serviceName, 50, signal),
+        "Unexpected error",
+      );
+      return response.data ?? [];
+    },
+    enabled,
+    staleTime: 0,
+  });
 
-    return () => {
-      requestIdRef.current += 1;
-    };
-  }, [show, serviceName, load]);
+  const setConfigs = useCallback(
+    (updater: SetStateAction<MicroServiceConfigItem[]>) => {
+      if (!serviceName) return;
+      queryClient.setQueryData<MicroServiceConfigItem[]>(
+        queryKeys.serviceSettings.configs(serviceName),
+        (previous = []) =>
+          typeof updater === "function" ? updater(previous) : updater,
+      );
+    },
+    [queryClient, serviceName],
+  );
 
-  // Read again after each change, ignoring stale responses if the modal
-  // closed or switched service while the audit request was in flight
-  const refreshAudit = async () => {
-    const requestId = requestIdRef.current;
-    const auditRes = await getMicroServiceAuditLogs(serviceName);
-    if (requestId === requestIdRef.current && auditRes.data) {
-      setAuditLogs(auditRes.data);
-    }
-  };
+  const reload = useCallback(() => {
+    if (!enabled) return;
+    void configsQuery.refetch();
+    void auditQuery.refetch();
+  }, [enabled, configsQuery.refetch, auditQuery.refetch]);
+
+  const refreshAudit = useCallback(async () => {
+    if (!enabled) return;
+    await auditQuery.refetch();
+  }, [enabled, auditQuery.refetch]);
+
+  const configs: MicroServiceConfigItem[] =
+    enabled && configsQuery.isSuccess ? configsQuery.data : [];
+  const auditLogs: MicroServiceAuditEntry[] =
+    enabled && auditQuery.isSuccess ? auditQuery.data : [];
+  const loading =
+    enabled &&
+    (configsQuery.isLoading ||
+      auditQuery.isLoading ||
+      (configsQuery.isFetching && !configsQuery.isSuccess));
+  const loaded = enabled && configsQuery.isSuccess;
+  const loadError = enabled && configsQuery.isError ? CONFIG_LOAD_ERROR : null;
 
   return {
     serviceName,
@@ -86,7 +111,7 @@ export const useServiceSettings = (show: boolean, serviceName: string) => {
     loading,
     loaded,
     loadError,
-    reload: load,
+    reload,
     saveError,
     setSaveError,
     refreshAudit,
