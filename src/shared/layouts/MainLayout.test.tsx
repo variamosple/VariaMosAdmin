@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { MainLayout } from "./MainLayout";
 
 vi.mock("@variamosple/variamos-components", () => ({
@@ -9,6 +10,7 @@ vi.mock("@variamosple/variamos-components", () => ({
   MenuContextProvider: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
+  useSession: () => ({ user: null }),
 }));
 
 describe("MainLayout Smoke Test", () => {

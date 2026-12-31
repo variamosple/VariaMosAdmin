@@ -11,9 +11,11 @@ import type { Metric } from "../domain/Entity/Metric";
 export const queryMetrics = (
   period: ChartPeriod,
   timeZone: string,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Metric[]>> => {
   return ADMIN_CLIENT.get("/v1/metrics", {
     params: { startDate: period.fromDate, endDate: period.toDate, timeZone },
+    signal,
   })
     .then((response) => response.data)
     .catch((error) =>

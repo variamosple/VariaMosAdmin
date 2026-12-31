@@ -1,7 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import {
-  type Dispatch,
   type SetStateAction,
   useCallback,
   useEffect,
@@ -102,13 +105,41 @@ const useBugOptions = () => {
   return { repos, categories };
 };
 
+interface BugPageResult {
+  items: Bug[];
+  totalCount: number;
+}
+
+const fetchBugPage = async (
+  activeTab: BugTab,
+  filter: BugFilter,
+  pageNumber: number,
+  signal?: AbortSignal,
+): Promise<BugPageResult> => {
+  const page = { pageNumber, pageSize: BUG_PAGE_SIZE };
+  const response =
+    activeTab === "github"
+      ? await queryBugs({ ...filter, ...page }, signal)
+      : await queryLocalBugs(
+          {
+            ...filter,
+            ...page,
+            status: activeTab === "local" ? "pending" : "rejected",
+          },
+          signal,
+        );
+  unwrapQueryResponse(response, "Failed to load bugs");
+  const items = response.data ?? [];
+  // A server without paging sends every bug and no count
+  return { items, totalCount: response.totalCount ?? items.length };
+};
+
+const errorTextOf = (error: Error | null, fallback: string): string =>
+  error instanceof Error && error.message ? error.message : fallback;
+
 // The page of bugs the address names: its tab, filter and page number
 const useBugPage = () => {
-  const [bugs, setBugs] = useState<Bug[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  // Load failures are kept apart from action failures: the tab shows an
-  // error state instead of the list of another tab or filter (UX-10)
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const { params, write, restoreKey } = useListParams();
   const activeTab = tabOf(params);
   const pageNumber = readPage(params);
@@ -118,71 +149,76 @@ const useBugPage = () => {
     () => filterOf(new URLSearchParams(filterKey)),
     [filterKey],
   );
-  const [totalCount, setTotalCount] = useState<number>(0);
-  // Only the answer to the latest load is shown: a slower one, for another
-  // tab, filter or page, would replace it and move the address (FEA-04)
-  const latestRef = useRef(0);
+  const queryKey = useMemo(
+    () => queryKeys.bugs.list(activeTab, filterKey, pageNumber),
+    [activeTab, filterKey, pageNumber],
+  );
+
+  const query = useQuery<BugPageResult>({
+    queryKey,
+    queryFn: ({ signal }) =>
+      fetchBugPage(activeTab, filter, pageNumber, signal),
+    placeholderData: keepPreviousData,
+  });
+
+  const bugs = query.isError ? [] : (query.data?.items ?? []);
+  const totalCount = query.isError ? 0 : (query.data?.totalCount ?? 0);
+  const loadError = query.isError
+    ? errorTextOf(query.error, "Failed to load bugs")
+    : null;
+
+  // The last bugs of the page were moved away: show the new last page
+  useEffect(() => {
+    if (query.isFetching || query.isError || query.isPlaceholderData) return;
+    if (!query.isSuccess) return;
+    const lastPage = Math.max(1, Math.ceil(totalCount / BUG_PAGE_SIZE));
+    if (pageNumber > lastPage) {
+      write(paramsFor(activeTab, filter, lastPage), "replace");
+    }
+  }, [
+    query.isFetching,
+    query.isError,
+    query.isPlaceholderData,
+    query.isSuccess,
+    totalCount,
+    pageNumber,
+    activeTab,
+    filter,
+    write,
+  ]);
+
+  const setBugs = useCallback(
+    (updater: SetStateAction<Bug[]>) => {
+      queryClient.setQueryData<BugPageResult>(queryKey, (previous) => {
+        const current = previous?.items ?? [];
+        const items =
+          typeof updater === "function" ? updater(current) : updater;
+        return {
+          items,
+          totalCount: previous?.totalCount ?? items.length,
+        };
+      });
+    },
+    [queryClient, queryKey],
+  );
 
   const fetchBugs = useCallback(async () => {
-    const request = ++latestRef.current;
-    setIsLoading(true);
-    setLoadError(null);
-
-    const page = { pageNumber, pageSize: BUG_PAGE_SIZE };
-    let response: ResponseModel<Bug[]>;
-    if (activeTab === "github") {
-      response = await queryBugs({ ...filter, ...page });
-    } else {
-      const status = activeTab === "local" ? "pending" : "rejected";
-      response = await queryLocalBugs({ ...filter, ...page, status });
-    }
-    if (request !== latestRef.current) return;
-
-    if (response.errorCode) {
-      setBugs([]);
-      setLoadError(response.message || "Failed to load bugs");
-    } else {
-      const data = response.data ?? [];
-      // A server without paging sends every bug and no count
-      const count = response.totalCount ?? data.length;
-      setBugs(data);
-      setTotalCount(count);
-      // The last bugs of the page were moved away: show the new last page
-      const lastPage = Math.max(1, Math.ceil(count / BUG_PAGE_SIZE));
-      if (pageNumber > lastPage) {
-        write(paramsFor(activeTab, filter, lastPage), "replace");
-      }
-    }
-    setIsLoading(false);
-  }, [filter, activeTab, pageNumber, write]);
-
-  useEffect(() => {
-    void fetchBugs();
-  }, [fetchBugs]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.bugs.all });
+  }, [queryClient]);
 
   return {
     bugs,
     setBugs,
-    isLoading,
+    isLoading: query.isFetching,
     loadError,
     filter,
-    // Changes with a filter restored from the address: the search form
-    // starts again from it
     restoreKey,
-    // Another filter or tab starts again from the first page
-    setFilter: (next: BugFilter) => {
-      write(paramsFor(activeTab, next, 1));
-    },
+    setFilter: (next: BugFilter) => write(paramsFor(activeTab, next, 1)),
     activeTab,
-    // A tab is a place: Back returns to the previous one
-    setActiveTab: (tab: BugTab) => {
-      write(paramsFor(tab, filter, 1), "push");
-    },
+    setActiveTab: (tab: BugTab) => write(paramsFor(tab, filter, 1), "push"),
     currentPage: pageNumber,
     totalPages: Math.max(1, Math.ceil(totalCount / BUG_PAGE_SIZE)),
-    onPageChange: (page: number) => {
-      write(paramsFor(activeTab, filter, page));
-    },
+    onPageChange: (page: number) => write(paramsFor(activeTab, filter, page)),
     fetchBugs,
   };
 };
@@ -290,7 +326,7 @@ const useBugCreation = (fetchBugs: () => Promise<void>) => {
 
 interface BugActionsDeps {
   fetchBugs: () => Promise<void>;
-  setBugs: Dispatch<SetStateAction<Bug[]>>;
+  setBugs: (updater: SetStateAction<Bug[]>) => void;
   setError: SetError;
 }
 

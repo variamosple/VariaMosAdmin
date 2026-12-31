@@ -1,16 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { withPageVisit } from "@variamosple/variamos-components";
-import {
-  type FC,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FC, useDeferredValue, useId, useState } from "react";
 import { Alert, Button, Col, Container, Row, Spinner } from "react-bootstrap";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { usePageTitle } from "@/shared/hooks/usePageTitle";
 import { useTimeZone } from "@/shared/hooks/useTimeZone";
+import { unwrapQueryResponse } from "@/shared/infrastructure/queryClient";
 import { queryMetrics } from "../api/MetricsRepository";
 import { GeoChart } from "../components/GeoChart";
 import { HourGridChart } from "../components/HourGridChart";
@@ -89,6 +84,8 @@ const PageCharts: FC<PageChartsProps> = ({ metrics, period, labelId }) => {
   );
 };
 
+const METRICS_STALE_TIME_MS = 60_000;
+
 const MetricsPageComponent: FC = () => {
   usePageTitle("Metrics");
   const sectionId = useId();
@@ -96,38 +93,39 @@ const MetricsPageComponent: FC = () => {
   const { timeZone, isRead: isZoneRead } = useTimeZone();
   const [period, setPeriod] = useState<ChartPeriod>(() => lastDays(30));
   const [preset, setPreset] = useState<string | null>(DEFAULT_PRESET);
-  const [metrics, setMetrics] = useState<Metric[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
 
-  // Only the answer to the latest request is shown: a slower answer for an
-  // earlier period or zone is dropped (FEA-06)
-  const latestRef = useRef(0);
+  // The first request waits for the zone of "My account", or its failure;
+  // changing period or zone cancels any in-flight request via AbortSignal.
+  const {
+    data,
+    isFetching: isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.metrics.byPeriod(
+      period.fromDate,
+      period.toDate,
+      timeZone,
+    ),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await queryMetrics(period, timeZone, signal),
+        "The statistics could not be read.",
+      );
+      return response.data ?? [];
+    },
+    enabled: isZoneRead,
+    staleTime: METRICS_STALE_TIME_MS,
+  });
 
-  const load = useCallback((chosen: ChartPeriod, zone: string) => {
-    const request = ++latestRef.current;
-    setIsLoading(true);
-    setProblem(null);
-    return queryMetrics(chosen, zone)
-      .then((response) => {
-        if (request !== latestRef.current) return;
-        if (response.errorCode) {
-          // The charts of another period would sit under this one's title
-          setMetrics([]);
-          setProblem(response.message || "The statistics could not be read.");
-          return;
-        }
-        setMetrics(response.data ?? []);
-      })
-      .finally(() => {
-        if (request === latestRef.current) setIsLoading(false);
-      });
-  }, []);
-
-  // The first request waits for the zone of "My account", or its failure
-  useEffect(() => {
-    if (isZoneRead) void load(period, timeZone);
-  }, [load, period, timeZone, isZoneRead]);
+  // Never show charts of another period under a failed period's heading
+  const metrics = isError ? [] : (data ?? []);
+  const rawProblem =
+    error instanceof Error && error.message
+      ? error.message
+      : "The statistics could not be read.";
+  const problem = isError ? rawProblem : null;
 
   const overview = metrics.find((metric) => metric.id === "overview");
   const content = metrics.find((metric) => metric.id === "content_overview");
@@ -168,7 +166,7 @@ const MetricsPageComponent: FC = () => {
           <Button
             size="sm"
             variant="outline-danger"
-            onClick={() => load(period, timeZone)}
+            onClick={() => void refetch()}
           >
             Retry
           </Button>

@@ -17,11 +17,13 @@ import { userRoleSchema } from "./userRoleSchemas";
 
 export const queryUserRoles = (
   filter: UserRoleFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Role[]>> => {
   const failure =
     "Error when trying to query the user roles, please try again later.";
   return ADMIN_CLIENT.get(apiPath`/v1/users/${filter.userId ?? ""}/roles`, {
     params: filter,
+    signal,
   })
     .then((response) => parseResponse(rolesSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
@@ -29,11 +31,13 @@ export const queryUserRoles = (
 
 export const queryUserRolesDetails = (
   filter: UserRoleFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<RoleDetails[]>> => {
   const failure =
     "Error when trying to query the user roles with details, please try again later.";
   return ADMIN_CLIENT.get(
     apiPath`/v1/users/${filter.userId ?? ""}/roles/details`,
+    { signal },
   )
     .then((response) =>
       parseResponse(roleDetailsSchema, response.data, failure),

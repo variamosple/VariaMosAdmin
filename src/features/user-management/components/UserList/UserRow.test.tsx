@@ -1,25 +1,35 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { useQuery } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
 import type { User } from "@/features/user-management/domain/Entity/User";
+import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { UserRowComponent } from "./UserRow";
 
-// Mock router and query hooks from variamos-components
 const mockNavigate = vi.fn();
-const mockLoadData = vi.fn();
 
-vi.mock("@variamosple/variamos-components", async () => {
-  return {
-    useRouter: () => ({
-      navigate: mockNavigate,
-    }),
-    useQuery: vi.fn(),
-  };
-});
+vi.mock("@variamosple/variamos-components", async () => ({
+  useRouter: () => ({
+    navigate: mockNavigate,
+  }),
+  ResponseModel: class ResponseModel<T = undefined> {
+    errorCode?: number;
+    message?: string;
+    data?: T;
+    type: string;
+    constructor(type = "success") {
+      this.type = type;
+    }
+    withError(code: number, msg: string) {
+      this.errorCode = code;
+      this.message = msg;
+      return this;
+    }
+  },
+}));
 
 const apiTarget = (path: string) => {
   const base = AppConfig.ADMIN_API_URL || "";
@@ -27,7 +37,6 @@ const apiTarget = (path: string) => {
 };
 
 describe("UserRowComponent", () => {
-  const useQueryMock = useQuery as import("vitest").Mock;
   const mockOnUserResetLink = vi.fn();
   const mockOnUserDisable = vi.fn();
   const mockOnUserEnable = vi.fn();
@@ -54,23 +63,9 @@ describe("UserRowComponent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: false,
-      data: [
-        {
-          id: 10,
-          name: "Admin Role",
-          permissions: [{ id: 101, name: "ALL_PRIVILEGES" }],
-        },
-      ],
-      filter: {},
-      isLoaded: true,
-    });
-
     server.use(
-      http.get(apiTarget("/v1/users/:userId/roles/details"), () => {
-        return HttpResponse.json({
+      http.get(apiTarget("/v1/users/:userId/roles/details"), () =>
+        HttpResponse.json({
           data: [
             {
               id: 10,
@@ -78,8 +73,8 @@ describe("UserRowComponent", () => {
               permissions: [{ id: 101, name: "ALL_PRIVILEGES" }],
             },
           ],
-        });
-      }),
+        }),
+      ),
     );
   });
 
@@ -98,7 +93,6 @@ describe("UserRowComponent", () => {
     expect(screen.getByText("active")).toBeInTheDocument();
   });
 
-  // EV-29: the list shows such a row instead of failing the page
   it("flags an address that is not well formed, and only that one", () => {
     const { rerender } = render(
       <table>
@@ -157,32 +151,28 @@ describe("UserRowComponent", () => {
     );
 
     const toggleBtn = screen.getByTitle("Show/Hide permissions");
-    // Initially not showing accordion
     expect(screen.queryByText("Role: Admin Role")).not.toBeInTheDocument();
 
-    // Toggle to show
     await user.click(toggleBtn);
-    expect(screen.getByText("Role: Admin Role")).toBeInTheDocument();
+    expect(await screen.findByText("Role: Admin Role")).toBeInTheDocument();
     expect(screen.getByText("ALL_PRIVILEGES")).toBeInTheDocument();
 
-    // Toggle to hide
     await user.click(toggleBtn);
     expect(screen.queryByText("Role: Admin Role")).not.toBeInTheDocument();
   });
 
-  // ADR-0151, variamos_ms_admin #371: the role details carry nameValid
   it("flags in the accordion a role name stored outside the rule", async () => {
     const user = userEvent.setup();
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: false,
-      data: [
-        { id: 10, name: "Admin", nameValid: true, permissions: [] },
-        { id: 17, name: "Student_x", nameValid: false, permissions: [] },
-      ],
-      filter: {},
-      isLoaded: true,
-    });
+    server.use(
+      http.get(apiTarget("/v1/users/:userId/roles/details"), () =>
+        HttpResponse.json({
+          data: [
+            { id: 10, name: "Admin", nameValid: true, permissions: [] },
+            { id: 17, name: "Student_x", nameValid: false, permissions: [] },
+          ],
+        }),
+      ),
+    );
     render(
       <table>
         <tbody>
@@ -193,9 +183,8 @@ describe("UserRowComponent", () => {
 
     await user.click(screen.getByTitle("Show/Hide permissions"));
 
-    // The words of the flag are part of the name a screen reader reads
     expect(
-      screen.getByRole("button", {
+      await screen.findByRole("button", {
         name: "Role: Student_x Name outside the rule",
       }),
     ).toBeInTheDocument();
@@ -227,15 +216,14 @@ describe("UserRowComponent", () => {
     expect(screen.queryByTitle("Delete user")).not.toBeInTheDocument();
   });
 
-  it("should show Spinner when isLoading is true and details are toggled open", async () => {
+  it("should show Spinner while loading roles when details are toggled open", async () => {
     const user = userEvent.setup();
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: true,
-      data: [],
-      filter: {},
-      isLoaded: false,
-    });
+    server.use(
+      http.get(
+        apiTarget("/v1/users/:userId/roles/details"),
+        () => new Promise(() => {}),
+      ),
+    );
 
     render(
       <table>
@@ -245,23 +233,19 @@ describe("UserRowComponent", () => {
       </table>,
     );
 
-    const toggleBtn = screen.getByTitle("Show/Hide permissions");
-    await user.click(toggleBtn);
+    await user.click(screen.getByTitle("Show/Hide permissions"));
 
-    // Should render a spinner
-    const spinner = screen.getAllByTestId("loading-spinner");
+    const spinner = await screen.findAllByTestId("loading-spinner");
     expect(spinner).not.toHaveLength(0);
   });
 
   it("should render 'No roles found' when user has no roles", async () => {
     const user = userEvent.setup();
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: false,
-      data: [],
-      filter: {},
-      isLoaded: true,
-    });
+    server.use(
+      http.get(apiTarget("/v1/users/:userId/roles/details"), () =>
+        HttpResponse.json({ data: [] }),
+      ),
+    );
 
     render(
       <table>
@@ -271,22 +255,20 @@ describe("UserRowComponent", () => {
       </table>,
     );
 
-    const toggleBtn = screen.getByTitle("Show/Hide permissions");
-    await user.click(toggleBtn);
+    await user.click(screen.getByTitle("Show/Hide permissions"));
 
-    expect(screen.getByText("No roles found")).toBeInTheDocument();
+    expect(await screen.findByText("No roles found")).toBeInTheDocument();
   });
 
   it("loads the roles of the account when its details open", async () => {
     const user = userEvent.setup();
-    const existingFilter = { userId: "some-other-id" };
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: false,
-      data: [],
-      filter: existingFilter,
-      isLoaded: false,
-    });
+    const requested: string[] = [];
+    server.use(
+      http.get(apiTarget("/v1/users/:userId/roles/details"), ({ params }) => {
+        requested.push(String(params.userId));
+        return HttpResponse.json({ data: [] });
+      }),
+    );
 
     render(
       <table>
@@ -296,24 +278,30 @@ describe("UserRowComponent", () => {
       </table>,
     );
 
-    const toggleBtn = screen.getByTitle("Show/Hide permissions");
-    await user.click(toggleBtn);
+    expect(requested).toEqual([]);
+    await user.click(screen.getByTitle("Show/Hide permissions"));
 
-    expect(mockLoadData).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: mockUserActive.id }),
-    );
+    expect(await screen.findByText("No roles found")).toBeInTheDocument();
+    expect(requested).toEqual([mockUserActive.id]);
   });
 
-  it("shows a failed read of the roles with Retry, not 'No roles found' (FEB-11)", async () => {
+  it("shows a failed read of the roles with Retry, not 'No roles found'", async () => {
     const user = userEvent.setup();
-    useQueryMock.mockReturnValue({
-      loadData: mockLoadData,
-      isLoading: false,
-      data: undefined,
-      filter: {},
-      isLoaded: true,
-      error: "The roles could not be read.",
-    });
+    let calls = 0;
+    server.use(
+      http.get(apiTarget("/v1/users/:userId/roles/details"), () => {
+        calls += 1;
+        if (calls === 1) {
+          return HttpResponse.json(
+            { errorCode: 500, message: "The roles could not be read." },
+            { status: 500 },
+          );
+        }
+        return HttpResponse.json({
+          data: [{ id: 10, name: "Admin Role", permissions: [] }],
+        });
+      }),
+    );
 
     render(
       <table>
@@ -324,13 +312,10 @@ describe("UserRowComponent", () => {
     );
     await user.click(screen.getByTitle("Show/Hide permissions"));
 
-    expect(
-      screen.getByText("The roles could not be read."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(SYSTEM_ERROR_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByText("No roles found")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(mockLoadData).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: mockUserActive.id }),
-    );
+    expect(await screen.findByText("Role: Admin Role")).toBeInTheDocument();
+    expect(calls).toBe(2);
   });
 });
