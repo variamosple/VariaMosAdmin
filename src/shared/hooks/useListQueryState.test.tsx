@@ -1,8 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import {
-  ResponseModel,
-  usePaginatedQuery,
-} from "@variamosple/variamos-components";
+import { act, screen, waitFor } from "@testing-library/react";
+import { ResponseModel } from "@variamosple/variamos-components";
 import {
   createMemoryRouter,
   RouterProvider,
@@ -10,6 +7,8 @@ import {
 } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { PagedModel } from "@/shared/domain/Entity/PagedModel";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import {
   paramsOf,
   readBooleanParam,
@@ -19,15 +18,11 @@ import {
   useListQueryState,
 } from "./useListQueryState";
 
-// The real paging hook and models: the address follows the hook as it runs
 vi.mock("@variamosple/variamos-components", async () => {
-  const dist = "@variamosple/variamos-components/dist";
-  const [hook, response] = await Promise.all([
-    import(`${dist}/Hooks/usePaginatedQuery.js`),
-    import(`${dist}/Model/ResponseModel.js`),
-  ]);
+  const response = await import(
+    "@variamosple/variamos-components/dist/Model/ResponseModel.js"
+  );
   return {
-    usePaginatedQuery: hook.usePaginatedQuery,
     ResponseModel: response.ResponseModel,
   };
 });
@@ -62,7 +57,7 @@ let controls: {
 };
 
 const TestList = () => {
-  const paged = usePaginatedQuery<NameFilter, string>({
+  const paged = usePagedList<NameFilter, string>({
     queryFunction: query,
     initialFilter: new NameFilter(),
   });

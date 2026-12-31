@@ -153,6 +153,8 @@ const useRoleSearch = (
   };
 };
 
+const ROLES_LIST_STALE_TIME_MS = 2 * 60_000;
+
 export const useRoleList = () => {
   const {
     data: roles,
@@ -166,6 +168,8 @@ export const useRoleList = () => {
   } = usePagedList<RolesFilter, Role>({
     queryFunction: queryRoles,
     initialFilter: new RolesFilter(),
+    queryKeyPrefix: queryKeys.roles.listAll,
+    staleTime: ROLES_LIST_STALE_TIME_MS,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -178,6 +182,7 @@ export const useRoleList = () => {
   const changes = useRoleChanges(
     { ...dialogs, setIsCreating, setIsEditing },
     () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.roles.listAll });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lookups.rolesAll,
       });

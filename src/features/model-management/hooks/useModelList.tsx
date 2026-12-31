@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { queryLanguages } from "@/features/language-management/api/LanguageRepository";
@@ -14,6 +15,7 @@ import { queryProjects } from "@/features/project-management/api/ProjectReposito
 import { ProjectsFilter } from "@/features/project-management/domain/Entity/ProjectFilter";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { changeFreshRow } from "@/shared/api/freshRow";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import { useListChange } from "@/shared/hooks/useListChange";
 import {
@@ -246,6 +248,7 @@ const useModelChanges = (
 };
 
 export const useModelList = () => {
+  const queryClient = useQueryClient();
   const {
     data: models,
     currentPage,
@@ -258,6 +261,7 @@ export const useModelList = () => {
   } = usePagedList<ModelsFilter, Model>({
     queryFunction: queryModels,
     initialFilter: new ModelsFilter(),
+    queryKeyPrefix: queryKeys.models.listAll,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -268,7 +272,12 @@ export const useModelList = () => {
   const { setIsEditing, setIsCreating, ...dialogs } = useModelDialogs();
   const changes = useModelChanges(
     { ...dialogs, setIsEditing, setIsCreating },
-    () => onPageChange(currentPage),
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.models.listAll,
+      });
+      onPageChange(currentPage);
+    },
     () => queryModels(filter ?? new ModelsFilter()),
   );
 

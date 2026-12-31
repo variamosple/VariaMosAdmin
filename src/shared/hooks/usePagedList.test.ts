@@ -3,20 +3,8 @@ import { ResponseModel } from "@variamosple/variamos-components";
 import { describe, expect, it, vi } from "vitest";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { PagedModel } from "@/shared/domain/Entity/PagedModel";
+import { createQueryWrapper } from "@/shared/tests/queryTestUtils";
 import { usePagedList } from "./usePagedList";
-
-// The real paging hook and models: the wrapper is tested as it runs
-vi.mock("@variamosple/variamos-components", async () => {
-  const dist = "@variamosple/variamos-components/dist";
-  const [hook, response] = await Promise.all([
-    import(`${dist}/Hooks/usePaginatedQuery.js`),
-    import(`${dist}/Model/ResponseModel.js`),
-  ]);
-  return {
-    usePaginatedQuery: hook.usePaginatedQuery,
-    ResponseModel: response.ResponseModel,
-  };
-});
 
 class NameFilter extends PagedModel {
   constructor(
@@ -43,8 +31,11 @@ describe("usePagedList", () => {
       .fn()
       .mockResolvedValueOnce(failed("The users could not be read."))
       .mockResolvedValueOnce(ok(["a"]));
-    const { result } = renderHook(() =>
-      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+      { wrapper: Wrapper },
     );
 
     await act(() => result.current.loadData(new NameFilter()));
@@ -56,15 +47,21 @@ describe("usePagedList", () => {
     });
     expect(result.current.data).toEqual(["a"]);
     // Retry reloads the same filter
-    expect(query).toHaveBeenLastCalledWith(query.mock.calls[0]?.[0]);
+    expect(query).toHaveBeenLastCalledWith(
+      query.mock.calls[0]?.[0],
+      expect.any(AbortSignal),
+    );
   });
 
   it("falls back to the system message when the API sent none", async () => {
-    const { result } = renderHook(() =>
-      usePagedList({
-        queryFunction: vi.fn().mockResolvedValue(failed()),
-        initialFilter: new NameFilter(),
-      }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({
+          queryFunction: vi.fn().mockResolvedValue(failed()),
+          initialFilter: new NameFilter(),
+        }),
+      { wrapper: Wrapper },
     );
 
     await act(() => result.current.loadData(new NameFilter()));
@@ -72,7 +69,7 @@ describe("usePagedList", () => {
     expect(result.current.listState.error).toBe(SYSTEM_ERROR_MESSAGE);
   });
 
-  it("shows the error of the latest load, not of a slower one (FRS-06)", async () => {
+  it("shows the error of the latest load, not of a slower one", async () => {
     let answerFirst = (_response: ResponseModel<string[]>) => {};
     const query = vi
       .fn()
@@ -82,30 +79,84 @@ describe("usePagedList", () => {
         }),
       )
       .mockResolvedValueOnce(ok(["page 2"]));
-    const { result } = renderHook(() =>
-      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+      { wrapper: Wrapper },
     );
 
-    let firstLoad: ReturnType<typeof result.current.loadData> | undefined;
     act(() => {
-      firstLoad = result.current.loadData(new NameFilter(undefined, 1));
+      void result.current.loadData(new NameFilter(undefined, 1));
     });
     await act(() => result.current.loadData(new NameFilter(undefined, 2)));
-    answerFirst(failed("Page 1 timed out."));
     await act(async () => {
-      await firstLoad;
+      answerFirst(failed("Page 1 timed out."));
+      await Promise.resolve();
     });
 
     expect(result.current.data).toEqual(["page 2"]);
     expect(result.current.listState.error).toBeNull();
   });
 
+  it("retains previously loaded rows when a refetch fails (e.g. 500 on poll)", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(ok(["service-a", "service-b"]))
+      .mockResolvedValueOnce(failed("Server temporarily unavailable."));
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+      { wrapper: Wrapper },
+    );
+
+    await act(() => result.current.loadData(new NameFilter()));
+    expect(result.current.data).toEqual(["service-a", "service-b"]);
+
+    await act(() => result.current.loadData(new NameFilter()));
+    expect(result.current.data).toEqual(["service-a", "service-b"]);
+    expect(result.current.isRefetchError).toBe(true);
+    expect(result.current.listState.error).toBe(
+      "Server temporarily unavailable.",
+    );
+  });
+
+  it("serves fresh cached pages without refetching when returning to a previous page", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(ok(["p1"]))
+      .mockResolvedValueOnce(ok(["p2"]));
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({
+          queryFunction: query,
+          initialFilter: new NameFilter(),
+          queryKeyPrefix: ["test-list"],
+          staleTime: 60_000,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await act(() => result.current.loadData(new NameFilter(undefined, 1)));
+    await act(() => result.current.loadData(new NameFilter(undefined, 2)));
+    expect(query).toHaveBeenCalledTimes(2);
+
+    await act(() => result.current.loadData(new NameFilter(undefined, 1)));
+    expect(result.current.data).toEqual(["p1"]);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
   it("tells a search from the full list, whatever the page", async () => {
-    const { result } = renderHook(() =>
-      usePagedList({
-        queryFunction: vi.fn().mockResolvedValue(ok([])),
-        initialFilter: new NameFilter(),
-      }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({
+          queryFunction: vi.fn().mockResolvedValue(ok([])),
+          initialFilter: new NameFilter(),
+        }),
+      { wrapper: Wrapper },
     );
 
     await act(() => result.current.loadData(new NameFilter(undefined, 3)));
@@ -118,7 +169,7 @@ describe("usePagedList", () => {
     expect(result.current.listState.isFiltered).toBe(false);
   });
 
-  it("goes back to the last page when a deletion emptied the page (FEB-05)", async () => {
+  it("goes back to the last page when a deletion emptied the page", async () => {
     // 21 items by 10: page 3 held the 21st, now deleted
     const page = (items: string[], totalCount: number) => {
       const response = ok(items);
@@ -129,8 +180,11 @@ describe("usePagedList", () => {
       .fn()
       .mockResolvedValueOnce(page([], 20))
       .mockResolvedValueOnce(page(["11", "20"], 20));
-    const { result } = renderHook(() =>
-      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+      { wrapper: Wrapper },
     );
 
     await act(() => result.current.loadData(new NameFilter("x", 3)));
@@ -147,8 +201,11 @@ describe("usePagedList", () => {
 
   it("keeps an empty first page or an empty list as they are", async () => {
     const query = vi.fn().mockResolvedValue(ok([]));
-    const { result } = renderHook(() =>
-      usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+    const { Wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () =>
+        usePagedList({ queryFunction: query, initialFilter: new NameFilter() }),
+      { wrapper: Wrapper },
     );
 
     await act(() => result.current.loadData(new NameFilter(undefined, 1)));

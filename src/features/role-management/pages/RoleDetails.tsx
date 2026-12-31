@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, withPageVisit } from "@variamosple/variamos-components";
-import { type FC, useCallback, useEffect, useState } from "react";
+import { type FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Container, Spinner } from "react-bootstrap";
 import { ArrowLeft } from "react-bootstrap-icons";
 import { useParams } from "react-router-dom";
@@ -13,6 +14,7 @@ import { queryRoleById } from "@/features/role-management/api/RoleRepository";
 import type { Role } from "@/features/role-management/domain/Entity/Role";
 import { RolePermission } from "@/features/role-management/domain/Entity/RolePermission";
 import { RolePermissionFilter } from "@/features/role-management/domain/Entity/RolePermissionFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import {
   LoadProblem,
@@ -53,11 +55,17 @@ const useRole = (roleIdParam?: string) => {
   return { role, problem, isLoading, queryRole };
 };
 
-const usePermissionsOfRole = () =>
-  usePagedList<RolePermissionFilter, Permission>({
+const usePermissionsOfRole = (roleIdParam?: string) => {
+  const queryKeyPrefix = useMemo(
+    () => queryKeys.roles.permissions(roleIdParam ?? ""),
+    [roleIdParam],
+  );
+  return usePagedList<RolePermissionFilter, Permission>({
     queryFunction: queryRolePermissions,
     initialFilter: new RolePermissionFilter(),
+    queryKeyPrefix,
   });
+};
 
 type PermissionsOfRole = ReturnType<typeof usePermissionsOfRole>;
 
@@ -95,7 +103,16 @@ const usePermissionChanges = (
   permissions: PermissionsOfRole,
 ) => {
   const { pushToast, removeToast } = useToast();
+  const queryClient = useQueryClient();
   const [isCreating, setIsCreating] = useState(false);
+
+  const invalidatePermissions = () => {
+    if (roleIdParam) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.roles.permissions(roleIdParam),
+      });
+    }
+  };
 
   // Says whether the permission was assigned, so that the form is emptied
   const onRolePermissionCreate = (
@@ -119,6 +136,7 @@ const usePermissionChanges = (
       .then((response) => {
         removeToast(toastId);
         if (!response.errorCode && permissions.filter) {
+          invalidatePermissions();
           void permissions.loadData(permissions.filter);
         }
         pushToast(
@@ -156,6 +174,7 @@ const usePermissionChanges = (
         }),
       );
       if (!response.errorCode) {
+        invalidatePermissions();
         permissions.onPageChange(permissions.currentPage);
       }
     });
@@ -189,7 +208,7 @@ const NameOutsideRule: FC<{ name: string; canRename: boolean }> = ({
 const RoleDetailsPageComponent: FC = () => {
   const { navigate } = useRouter();
   const { roleId: roleIdParam } = useParams();
-  const permissions = usePermissionsOfRole();
+  const permissions = usePermissionsOfRole(roleIdParam);
   const { role, problem, isLoading, queryRole } = useRole(roleIdParam);
   usePageTitle(role ? `Role ${role.name}` : "Role");
   const searchRolePermissions = usePermissionSearch(

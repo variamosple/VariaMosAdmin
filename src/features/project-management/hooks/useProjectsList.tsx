@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   createProject,
@@ -7,6 +8,7 @@ import {
 } from "@/features/project-management/api/ProjectRepository";
 import type { Project } from "@/features/project-management/domain/Entity/Project";
 import { ProjectsFilter } from "@/features/project-management/domain/Entity/ProjectFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import { useListChange } from "@/shared/hooks/useListChange";
 import {
@@ -110,6 +112,7 @@ const useProjectChanges = (dialogs: ProjectDialogs, refresh: () => void) => {
 };
 
 export const useProjectList = () => {
+  const queryClient = useQueryClient();
   const {
     data: projects,
     currentPage,
@@ -122,6 +125,7 @@ export const useProjectList = () => {
   } = usePagedList<ProjectsFilter, Project>({
     queryFunction: queryProjects,
     initialFilter: new ProjectsFilter(),
+    queryKeyPrefix: queryKeys.projects.listAll,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -132,7 +136,12 @@ export const useProjectList = () => {
   const { setIsEditing, setIsCreating, ...dialogs } = useProjectDialogs();
   const changes = useProjectChanges(
     { ...dialogs, setIsEditing, setIsCreating },
-    () => onPageChange(currentPage),
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projects.listAll,
+      });
+      onPageChange(currentPage);
+    },
   );
 
   const onSearchReset = () => {

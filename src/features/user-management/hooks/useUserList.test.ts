@@ -1,12 +1,16 @@
 import { act, renderHook } from "@testing-library/react";
-import { usePaginatedQuery } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter } from "react-router-dom";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { QueryMemoryRouter as MemoryRouter } from "@/shared/tests/queryTestUtils";
 import type { User } from "../domain/Entity/User";
 import { useUserList } from "./useUserList";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 const mockPushToast = vi.fn();
 vi.mock("@/shared/context/ToastContext", async () => ({
@@ -34,7 +38,6 @@ vi.mock("@variamosple/variamos-components", async () => {
         return this;
       }
     },
-    usePaginatedQuery: vi.fn(),
   };
 });
 
@@ -44,7 +47,7 @@ const apiTarget = (path: string) => {
 };
 
 describe("useUserList Hook", () => {
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
 
   const dummyUser: User = {
     id: "123",

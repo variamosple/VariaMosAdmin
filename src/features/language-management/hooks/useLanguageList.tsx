@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { useState } from "react";
 import { changeFreshRow } from "@/shared/api/freshRow";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import { useListChange } from "@/shared/hooks/useListChange";
 import {
@@ -142,6 +144,7 @@ const useLanguageChanges = (
 };
 
 export const useLanguageList = () => {
+  const queryClient = useQueryClient();
   const {
     data: languages,
     currentPage,
@@ -154,6 +157,7 @@ export const useLanguageList = () => {
   } = usePagedList<LanguagesFilter, Language>({
     queryFunction: queryLanguages,
     initialFilter: new LanguagesFilter(),
+    queryKeyPrefix: queryKeys.languages.listAll,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -164,7 +168,12 @@ export const useLanguageList = () => {
   const { setIsEditing, ...dialogs } = useLanguageDialogs();
   const changes = useLanguageChanges(
     { ...dialogs, setIsEditing },
-    () => onPageChange(currentPage),
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.languages.listAll,
+      });
+      onPageChange(currentPage);
+    },
     () => queryLanguages(filter ?? new LanguagesFilter()),
   );
 

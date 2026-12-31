@@ -12,12 +12,12 @@ import {
   configurationsSchema,
 } from "./configurationSchemas";
 
-export const queryConfigurations = (): Promise<
-  ResponseModel<Configuration[]>
-> => {
+export const queryConfigurations = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<Configuration[]>> => {
   const failure =
     "Error when trying to query configurations, please try again later.";
-  return ADMIN_CLIENT.get("/v1/configurations")
+  return ADMIN_CLIENT.get("/v1/configurations", { signal })
     .then((response) =>
       parseResponse(configurationsSchema, response.data, failure),
     )

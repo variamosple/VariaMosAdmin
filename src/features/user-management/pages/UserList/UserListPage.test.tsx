@@ -10,8 +10,6 @@ const mockNavigate = vi.fn();
 import type { ComponentType } from "react";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
 import { lastOf } from "../../../../shared/tests/lastOf";
-import type { User } from "../../domain/Entity/User";
-import type { UsersFilter } from "../../domain/Entity/UsersFilter";
 
 // Mock @variamosple/variamos-components to avoid ESM import errors
 // The rights of the signed-in account, changed by the tests (FEB-04)
@@ -19,118 +17,30 @@ const rights = vi.hoisted(() => ({
   permissions: ["users::update", "users::delete"] as string[],
 }));
 
-vi.mock("@variamosple/variamos-components", async () => {
-  const React = require("react") as typeof import("react");
-  const { useState, useCallback } = React;
-  return {
-    withPageVisit: (component: ComponentType) => component,
-    useSession: () => ({
-      user: { id: "admin", permissions: rights.permissions },
-    }),
-    useRouter: () => ({
-      navigate: mockNavigate,
-    }),
-    ResponseModel: class ResponseModel<T = undefined> {
-      errorCode?: number;
-      message?: string;
-      data?: T;
-      type: string;
-      constructor(type: string) {
-        this.type = type;
-      }
-      withError(code: number, msg: string) {
-        this.errorCode = code;
-        this.message = msg;
-        return this;
-      }
-    },
-    Paginator: () => <div data-testid="paginator">Paginator</div>,
-    usePaginatedQuery: ({
-      queryFunction,
-      initialFilter,
-    }: {
-      queryFunction: (
-        filter: UsersFilter,
-      ) => Promise<{ data?: User[]; errorCode?: number; message?: string }>;
-      initialFilter: UsersFilter;
-    }) => {
-      const [data, setData] = useState<User[]>([]);
-      const [currentPage, setCurrentPage] = useState(1);
-      const [totalPages, setTotalPages] = useState(1);
-      const [isLoading, setIsLoading] = useState(false);
-      // As the library since 0.14: the error of the latest answer
-      const [error, setError] = useState<string | null>(null);
-
-      const loadData = useCallback(
-        async (filter: UsersFilter) => {
-          setIsLoading(true);
-          const response = await queryFunction(filter);
-          setError(response.errorCode ? response.message || null : null);
-          if (!response.errorCode) {
-            setData(response.data ?? []);
-            setTotalPages(1);
-          }
-          setIsLoading(false);
-          return response;
-        },
-        [queryFunction],
-      );
-
-      const onPageChange = useCallback(
-        (page: number) => {
-          setCurrentPage(page);
-          loadData({ ...initialFilter, page } as UsersFilter);
-        },
-        [loadData, initialFilter],
-      );
-
-      return {
-        data,
-        currentPage,
-        loadData,
-        isLoading,
-        error,
-        totalPages,
-        onPageChange,
-      };
-    },
-    useQuery: ({
-      queryFunction,
-      initialFilter,
-    }: {
-      queryFunction: (
-        filter: UsersFilter,
-      ) => Promise<{ data?: User[]; errorCode?: number; message?: string }>;
-      initialFilter: UsersFilter;
-    }) => {
-      const [data, setData] = useState<User[]>([]);
-      const [isLoading, setIsLoading] = useState(false);
-      const [isLoaded, setIsLoaded] = useState(false);
-
-      const loadData = useCallback(
-        async (filter: UsersFilter) => {
-          setIsLoading(true);
-          const response = await queryFunction(filter);
-          if (!response.errorCode) {
-            setData(response.data ?? []);
-            setIsLoaded(true);
-          }
-          setIsLoading(false);
-          return response;
-        },
-        [queryFunction],
-      );
-
-      return {
-        loadData,
-        isLoading,
-        data,
-        filter: initialFilter,
-        isLoaded,
-      };
-    },
-  };
-});
+vi.mock("@variamosple/variamos-components", async () => ({
+  withPageVisit: (component: ComponentType) => component,
+  useSession: () => ({
+    user: { id: "admin", permissions: rights.permissions },
+  }),
+  useRouter: () => ({
+    navigate: mockNavigate,
+  }),
+  ResponseModel: class ResponseModel<T = undefined> {
+    errorCode?: number;
+    message?: string;
+    data?: T;
+    type: string;
+    constructor(type: string) {
+      this.type = type;
+    }
+    withError(code: number, msg: string) {
+      this.errorCode = code;
+      this.message = msg;
+      return this;
+    }
+  },
+  Paginator: () => <div data-testid="paginator">Paginator</div>,
+}));
 
 describe("UserListPage Integration", () => {
   beforeEach(() => {

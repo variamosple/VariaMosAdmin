@@ -1,12 +1,17 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { usePaginatedQuery } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { itemAt } from "@/shared/tests/itemAt";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { RoleDetailsPage } from "./RoleDetails";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 // Mock router hooks & params
 const mockNavigate = vi.fn();
@@ -56,7 +61,6 @@ vi.mock("@variamosple/variamos-components", async () => {
     useRouter: () => ({
       navigate: mockNavigate,
     }),
-    usePaginatedQuery: vi.fn(),
     useDebouncedValue: <T,>(val: T): [T] => [val],
     Paginator: () => <div data-testid="paginator" />,
     ResponseModel: class ResponseModel<T> {
@@ -101,7 +105,7 @@ const apiTarget = (path: string) => {
 };
 
 describe("RoleDetailsPage Component", () => {
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = vi.mocked(usePagedList);
 
   const mockPermissions = [
     { id: 1, name: "READ_PRIVILEGES" },
@@ -132,14 +136,25 @@ describe("RoleDetailsPage Component", () => {
 
     mockLoadData.mockResolvedValue({ data: [] });
 
-    // Default mock implementation for usePaginatedQuery
+    // Default mock implementation for usePagedList
     usePaginatedQueryMock.mockReturnValue({
       data: mockPermissions,
       currentPage: 1,
       loadData: mockLoadData,
+      totalItems: mockPermissions.length,
       totalPages: 1,
-      filter: { roleId: 123 },
+      isLoading: false,
+      error: null,
+      filter: { roleId: 123 } as never,
       onPageChange: mockOnPageChange,
+      dataUpdatedAt: 0,
+      isRefetchError: false,
+      listState: {
+        isLoading: false,
+        error: null,
+        onRetry: vi.fn(),
+        isFiltered: false,
+      },
     });
 
     server.use(

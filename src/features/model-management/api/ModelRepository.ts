@@ -10,9 +10,10 @@ import { modelSchema, modelsSchema } from "./modelSchemas";
 
 export const queryModels = (
   filter: ModelsFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Model[]>> => {
   const failure = "Error when trying to query model, please try again later.";
-  return PROJECTS_CLIENT.get("/v1/admin/models", { params: filter })
+  return PROJECTS_CLIENT.get("/v1/admin/models", { params: filter, signal })
     .then((response) => parseResponse(modelsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

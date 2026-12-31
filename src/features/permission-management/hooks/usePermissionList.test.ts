@@ -1,11 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
-import { usePaginatedQuery } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter } from "react-router-dom";
 import type { Permission } from "@/features/permission-management/domain/Entity/Permission";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { QueryMemoryRouter as MemoryRouter } from "@/shared/tests/queryTestUtils";
 import { usePermissionList } from "./usePermissionList";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 const apiTarget = (path: string) => {
   const base = AppConfig.ADMIN_API_URL || "";
@@ -38,12 +42,11 @@ vi.mock("@variamosple/variamos-components", async () => {
         return this;
       }
     },
-    usePaginatedQuery: vi.fn(),
   };
 });
 
 describe("usePermissionList Hook", () => {
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
 
   beforeEach(() => {
     vi.clearAllMocks();

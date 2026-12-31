@@ -9,10 +9,11 @@ import { permissionSchema, permissionsSchema } from "./permissionSchemas";
 
 export const queryPermissions = (
   filter: PermissionsFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Permission[]>> => {
   const failure =
     "Error when trying to query permissions, please try again later.";
-  return ADMIN_CLIENT.get("/v1/permissions", { params: filter })
+  return ADMIN_CLIENT.get("/v1/permissions", { params: filter, signal })
     .then((response) =>
       parseResponse(permissionsSchema, response.data, failure),
     )

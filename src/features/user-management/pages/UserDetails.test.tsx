@@ -1,16 +1,22 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { usePaginatedQuery, useRouter } from "@variamosple/variamos-components";
+import { useRouter } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
 import type { ComponentType } from "react";
 import { useParams } from "react-router-dom";
 import type { Role } from "@/features/role-management/domain/Entity/Role";
 import type { User } from "@/features/user-management/domain/Entity/User";
 import type { UserRole } from "@/features/user-management/domain/Entity/UserRole";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import { UserDetailsPage } from "./UserDetails";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 // Mock router-related hooks & components
 vi.mock("react-router-dom", async () => ({
@@ -39,7 +45,6 @@ vi.mock("@variamosple/variamos-components", async () => {
       user: { id: "admin", permissions: rights.permissions },
     }),
     useRouter: vi.fn(),
-    usePaginatedQuery: vi.fn(),
     ResponseModel: class ResponseModel<T = undefined> {
       errorCode?: number | null;
       message?: string;
@@ -165,7 +170,7 @@ const apiTarget = (path: string) => {
 };
 
 describe("UserDetailsPage Component", () => {
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
   const useRouterMock = useRouter as import("vitest").Mock;
   const useParamsMock = useParams as import("vitest").Mock;
 
@@ -177,9 +182,20 @@ describe("UserDetailsPage Component", () => {
     data: [{ id: "role-1", name: "Administrator" }],
     currentPage: 1,
     loadData: mockLoadUserRoles,
+    totalItems: 1,
     totalPages: 1,
-    filter: {},
+    isLoading: false,
+    error: null,
+    filter: {} as never,
     onPageChange: mockOnUserRolesPageChange,
+    dataUpdatedAt: 0,
+    isRefetchError: false,
+    listState: {
+      isLoading: false,
+      error: null,
+      onRetry: vi.fn(),
+      isFiltered: false,
+    },
   };
 
   let resolveUserPromise: (value: Response) => void;

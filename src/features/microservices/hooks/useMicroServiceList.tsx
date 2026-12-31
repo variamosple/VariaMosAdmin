@@ -1,5 +1,6 @@
 import type { ResponseModel } from "@variamosple/variamos-components";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { readPage, useListQueryState } from "@/shared/hooks/useListQueryState";
 import { usePagedList } from "@/shared/hooks/usePagedList";
 import {
@@ -10,11 +11,11 @@ import type { MicroService } from "../domain/Entity/MicroService";
 import { MicroServiceFilter } from "../domain/Entity/MicroServiceFilter";
 import { useServiceActions } from "./useServiceActions";
 
-// The page shown by the address (UX-26)
+// The page shown by the address
 const microServicesFromParams = (params: URLSearchParams) =>
   new MicroServiceFilter(undefined, readPage(params));
 
-// The page reloads every 30 s unless the operator turns it off (EV-86 lot 2)
+// The page reloads every 30 s unless the operator turns it off
 const DEFAULT_REFRESH_INTERVAL_MS = 30_000;
 
 // The start, restart and stop confirmations, and the service each is about
@@ -63,16 +64,20 @@ interface ShownPage {
   ) => Promise<ResponseModel<MicroService[]>>;
   filter: MicroServiceFilter | null;
   initialFilter: MicroServiceFilter;
+  dataUpdatedAt: number;
 }
 
-// The page read again on demand, and every refreshInterval ms
-const useRefresh = (page: ShownPage, initialRefreshInterval: number) => {
-  const { loadData, filter, initialFilter } = page;
-  const [refreshInterval, setRefreshInterval] = useState<number>(
-    initialRefreshInterval,
-  );
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
+// Manual refresh and last successful reading timestamp; periodic tab-aware
+// polling is driven directly by React Query's `refetchInterval`.
+const useRefresh = (page: ShownPage) => {
+  const { loadData, filter, initialFilter, dataUpdatedAt } = page;
+  const [initialDate] = useState(() => new Date());
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  const lastRefreshedAt = useMemo(
+    () => (dataUpdatedAt > 0 ? new Date(dataUpdatedAt) : initialDate),
+    [dataUpdatedAt, initialDate],
+  );
 
   const refreshList = useCallback(
     (triggerCheck = false) => {
@@ -81,36 +86,17 @@ const useRefresh = (page: ShownPage, initialRefreshInterval: number) => {
         ? triggerMicroServicesCheck().catch(() => undefined)
         : Promise.resolve();
 
-      return (
-        preAction
-          // The page on screen, which the address may have chosen
-          .then(() => loadData(filter ?? initialFilter))
-          .then((response) => {
-            // A failed reload leaves older statuses on screen
-            if (!response?.errorCode) setLastRefreshedAt(new Date());
-          })
-          .finally(() => {
-            setIsRefreshing(false);
-          })
-      );
+      return preAction
+        .then(() => loadData(filter ?? initialFilter))
+        .then(() => undefined)
+        .finally(() => {
+          setIsRefreshing(false);
+        });
     },
     [loadData, filter, initialFilter],
   );
 
-  // Periodic Auto-refresh
-  useEffect(() => {
-    if (refreshInterval <= 0) return;
-
-    const timer = setInterval(() => {
-      void refreshList();
-    }, refreshInterval);
-
-    return () => clearInterval(timer);
-  }, [refreshInterval, refreshList]);
-
   return {
-    refreshInterval,
-    setRefreshInterval,
     lastRefreshedAt,
     refreshList,
     isRefreshing,
@@ -122,6 +108,9 @@ export const useMicroServiceList = (
 ) => {
   const dialogs = useServiceDialogs();
   const [initialFilter] = useState(() => new MicroServiceFilter());
+  const [refreshInterval, setRefreshInterval] = useState<number>(
+    initialRefreshInterval,
+  );
 
   const {
     data: microServices,
@@ -130,17 +119,23 @@ export const useMicroServiceList = (
     filter,
     totalPages,
     onPageChange,
+    dataUpdatedAt,
     listState,
   } = usePagedList<MicroServiceFilter, MicroService>({
     queryFunction: queryMicroServices,
     initialFilter,
+    queryKeyPrefix: queryKeys.microservices.listAll,
+    staleTime: 0,
+    refetchInterval: refreshInterval > 0 ? refreshInterval : false,
   });
 
   useListQueryState({ filter, currentPage, loadData }, microServicesFromParams);
-  const refresh = useRefresh(
-    { loadData, filter, initialFilter },
-    initialRefreshInterval,
-  );
+  const refresh = useRefresh({
+    loadData,
+    filter,
+    initialFilter,
+    dataUpdatedAt,
+  });
   const actions = useServiceActions(microServices, refresh.refreshList);
 
   return {
@@ -151,6 +146,8 @@ export const useMicroServiceList = (
     totalPages,
     onPageChange,
     ...actions,
+    refreshInterval,
+    setRefreshInterval,
     ...refresh,
   };
 };
