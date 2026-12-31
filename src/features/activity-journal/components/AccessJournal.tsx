@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { Col, Form, Row, Table } from "react-bootstrap";
 import { useForm } from "react-hook-form";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { DateTime } from "@/shared/components/DateTime";
 import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryAccessLogs } from "../api/JournalRepository";
@@ -30,7 +31,11 @@ const initialFilter = () => new AccessFilter();
 
 /** Sign-ins, locks and refused requests. */
 export const AccessJournal: FC = () => {
-  const journal = useJournal(queryAccessLogs, initialFilter);
+  const journal = useJournal(
+    queryAccessLogs,
+    initialFilter,
+    queryKeys.journal.accessAll,
+  );
   // The dates in the zone of "My account", as the metrics (FEA-16)
   const { timeZone } = useTimeZone();
   const { register, handleSubmit, reset } = useForm<AccessFields>();

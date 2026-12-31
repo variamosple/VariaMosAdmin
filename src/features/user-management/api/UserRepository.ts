@@ -9,9 +9,10 @@ import { recoveryLinkSchema, userSchema, usersSchema } from "./userSchemas";
 
 export const queryUsers = (
   filter: UsersFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<User[]>> => {
   const failure = "Error when trying to query users, please try again later.";
-  return ADMIN_CLIENT.get("/v1/users", { params: filter })
+  return ADMIN_CLIENT.get("/v1/users", { params: filter, signal })
     .then((response) => parseResponse(usersSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };

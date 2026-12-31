@@ -17,20 +17,22 @@ import {
   configItemsSchema,
 } from "./microServiceSchemas";
 
-export const getBackupStatus = (): Promise<ResponseModel<BackupReport>> => {
+export const getBackupStatus = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<BackupReport>> => {
   const failure = "The backup status cannot be read.";
-  return ADMIN_CLIENT.get("/v1/backups/status")
+  return ADMIN_CLIENT.get("/v1/backups/status", { signal })
     .then((response) =>
       parseResponse(backupReportSchema, response.data, failure),
     )
     .catch((error) => toErrorResponse(error, failure));
 };
 
-export const getBackgroundTasks = (): Promise<
-  ResponseModel<BackgroundTask[]>
-> => {
+export const getBackgroundTasks = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<BackgroundTask[]>> => {
   const failure = "The background tasks cannot be read.";
-  return ADMIN_CLIENT.get("/v1/background-tasks")
+  return ADMIN_CLIENT.get("/v1/background-tasks", { signal })
     .then((response) =>
       parseResponse(backgroundTasksSchema, response.data, failure),
     )
@@ -39,8 +41,9 @@ export const getBackgroundTasks = (): Promise<
 
 export const queryMicroServices = (
   filter: MicroServiceFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<MicroService[]>> => {
-  return ADMIN_CLIENT.get("/v1/micro-services", { params: filter })
+  return ADMIN_CLIENT.get("/v1/micro-services", { params: filter, signal })
     .then((response) => response.data)
     .catch((error) =>
       toErrorResponse(

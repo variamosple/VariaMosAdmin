@@ -12,10 +12,10 @@ import {
 
 const ROUTE = "/v1/configurations/scheduled-changes";
 
-export const queryScheduledChanges = (): Promise<
-  ResponseModel<ScheduledChange[]>
-> =>
-  ADMIN_CLIENT.get(ROUTE)
+export const queryScheduledChanges = (
+  signal?: AbortSignal,
+): Promise<ResponseModel<ScheduledChange[]>> =>
+  ADMIN_CLIENT.get(ROUTE, { signal })
     .then((response) =>
       parseResponse(
         scheduledChangesSchema,

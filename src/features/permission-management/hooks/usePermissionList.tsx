@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
   type PermissionSortField,
   PermissionsFilter,
 } from "@/features/permission-management/domain/Entity/PermissionsFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import {
   keptSort,
@@ -152,7 +154,10 @@ const usePermissionSearch = (
   };
 };
 
+const PERMISSIONS_LIST_STALE_TIME_MS = 2 * 60_000;
+
 export const usePermissionList = () => {
+  const queryClient = useQueryClient();
   const {
     data: permissions,
     currentPage,
@@ -165,6 +170,8 @@ export const usePermissionList = () => {
   } = usePagedList<PermissionsFilter, Permission>({
     queryFunction: queryPermissions,
     initialFilter: new PermissionsFilter(),
+    queryKeyPrefix: queryKeys.permissions.listAll,
+    staleTime: PERMISSIONS_LIST_STALE_TIME_MS,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -175,7 +182,12 @@ export const usePermissionList = () => {
   const { setIsCreating, setIsEditing, ...dialogs } = usePermissionDialogs();
   const changes = usePermissionChanges(
     { ...dialogs, setIsCreating, setIsEditing },
-    () => onPageChange(currentPage),
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.permissions.listAll,
+      });
+      onPageChange(currentPage);
+    },
   );
 
   return {

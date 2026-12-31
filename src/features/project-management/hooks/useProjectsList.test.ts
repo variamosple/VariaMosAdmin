@@ -1,12 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import {
-  type ResponseModel,
-  usePaginatedQuery,
-} from "@variamosple/variamos-components";
-import { MemoryRouter } from "react-router-dom";
+import type { ResponseModel } from "@variamosple/variamos-components";
 import type { Project } from "@/features/project-management/domain/Entity/Project";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+import { QueryMemoryRouter as MemoryRouter } from "@/shared/tests/queryTestUtils";
 import * as ProjectRepository from "../api/ProjectRepository";
 import { useProjectList } from "./useProjectsList";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 const mockPushToast = vi.fn();
 vi.mock("@/shared/context/ToastContext", async () => ({
@@ -34,14 +36,13 @@ vi.mock("@variamosple/variamos-components", async () => {
         return this;
       }
     },
-    usePaginatedQuery: vi.fn(),
   };
 });
 
 describe("useProjectList Hook", () => {
   let updateProjectSpy: import("vitest").MockInstance;
   let deleteProjectSpy: import("vitest").MockInstance;
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
 
   beforeEach(() => {
     vi.clearAllMocks();

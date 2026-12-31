@@ -11,6 +11,7 @@ import { rolePermissionSchema } from "./roleSchemas";
 
 export const queryRolePermissions = (
   filter: RolePermissionFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Permission[]>> => {
   const failure =
     "Error when trying to query role permissions, please try again later.";
@@ -18,6 +19,7 @@ export const queryRolePermissions = (
     apiPath`/v1/roles/${filter.roleId ?? ""}/permissions`,
     {
       params: filter,
+      signal,
     },
   )
     .then((response) =>

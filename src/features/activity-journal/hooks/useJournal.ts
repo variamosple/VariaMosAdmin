@@ -1,9 +1,9 @@
-import {
-  type ResponseModel,
-  usePaginatedQuery,
-} from "@variamosple/variamos-components";
+import type { ResponseModel } from "@variamosple/variamos-components";
 import { useCallback, useEffect, useState } from "react";
 import type { PagedModel } from "@/shared/domain/Entity/PagedModel";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+
+const JOURNAL_FAILURE = "The journal could not be read.";
 
 /**
  * One page of a journal at a time, reloaded on each search. The error is
@@ -11,33 +11,38 @@ import type { PagedModel } from "@/shared/domain/Entity/PagedModel";
  * Both arguments must be stable (module functions): they are dependencies.
  */
 export const useJournal = <Filter extends PagedModel, Entry>(
-  queryFunction: (filter: Filter) => Promise<ResponseModel<Entry[]>>,
+  queryFunction: (
+    filter: Filter,
+    signal?: AbortSignal,
+  ) => Promise<ResponseModel<Entry[]>>,
   initialFilter: () => Filter,
+  queryKeyPrefix?: readonly string[],
 ) => {
-  const [error, setError] = useState<string>();
+  const [defaultFilter] = useState(initialFilter);
   const query = useCallback(
-    (filter: Filter) =>
-      queryFunction(filter).then((response) => {
-        setError(
-          response.errorCode
-            ? response.message || "The journal could not be read."
-            : undefined,
-        );
+    (filter: Filter, signal?: AbortSignal) =>
+      queryFunction(filter, signal).then((response) => {
+        if (response.errorCode && !response.message) {
+          response.message = JOURNAL_FAILURE;
+        }
         return response;
       }),
     [queryFunction],
   );
   const {
     data: entries,
+    error,
     loadData,
     currentPage,
     totalPages,
     totalItems,
     isLoading,
     onPageChange,
-  } = usePaginatedQuery<Filter, Entry>({
+  } = usePagedList<Filter, Entry>({
     queryFunction: query,
-    initialFilter: initialFilter(),
+    initialFilter: defaultFilter,
+    queryKeyPrefix,
+    staleTime: 0,
   });
 
   const search = useCallback(
@@ -52,8 +57,8 @@ export const useJournal = <Filter extends PagedModel, Entry>(
   }, [search, initialFilter]);
 
   return {
-    entries,
-    error,
+    entries: error ? [] : entries,
+    error: error ?? undefined,
     currentPage,
     totalPages,
     totalItems,

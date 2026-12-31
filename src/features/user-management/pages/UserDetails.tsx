@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, withPageVisit } from "@variamosple/variamos-components";
-import { type FC, useCallback, useEffect, useState } from "react";
+import { type FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Container, Spinner } from "react-bootstrap";
 import { ArrowLeft } from "react-bootstrap-icons";
 import { useParams } from "react-router-dom";
@@ -15,6 +16,7 @@ import { UserDetails } from "@/features/user-management/components/UserDetails";
 import type { User } from "@/features/user-management/domain/Entity/User";
 import { UserRole } from "@/features/user-management/domain/Entity/UserRole";
 import { UserRoleFilter } from "@/features/user-management/domain/Entity/UserRoleFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import ConfirmationModal from "@/shared/components/ConfirmationModal";
 import {
   LoadProblem,
@@ -54,11 +56,17 @@ const useUser = (userIdParam?: string) => {
   return { user, problem, isLoading, queryUser };
 };
 
-const useRolesOfUser = () =>
-  usePagedList<UserRoleFilter, Role>({
+const useRolesOfUser = (userIdParam?: string) => {
+  const queryKeyPrefix = useMemo(
+    () => queryKeys.users.roles(userIdParam ?? ""),
+    [userIdParam],
+  );
+  return usePagedList<UserRoleFilter, Role>({
     queryFunction: queryUserRoles,
     initialFilter: new UserRoleFilter(),
+    queryKeyPrefix,
   });
+};
 
 type RolesOfUser = ReturnType<typeof useRolesOfUser>;
 
@@ -82,7 +90,16 @@ const useRoleChanges = (
   roles: RolesOfUser,
 ) => {
   const { pushToast, removeToast } = useToast();
+  const queryClient = useQueryClient();
   const [isCreating, setIsCreating] = useState(false);
+
+  const invalidateUserRoles = () => {
+    if (userIdParam) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.users.roles(userIdParam),
+      });
+    }
+  };
 
   // Says whether the role was assigned, so that the form is emptied
   const onUserRoleCreate = (userRole: UserRole): Promise<boolean> => {
@@ -105,6 +122,7 @@ const useRoleChanges = (
       .then((response) => {
         removeToast(toastId);
         if (!response.errorCode && roles.filter) {
+          invalidateUserRoles();
           void roles.loadData(roles.filter);
         }
         pushToast(
@@ -145,6 +163,9 @@ const useRoleChanges = (
           failure: "Failed to delete role",
         }),
       );
+      if (!response.errorCode) {
+        invalidateUserRoles();
+      }
       roles.onPageChange(roles.currentPage);
     });
   };
@@ -163,7 +184,7 @@ const LoadingPage: FC = () => (
 const UserDetailsPageComponent: FC = () => {
   const { navigate } = useRouter();
   const { userId: userIdParam } = useParams();
-  const roles = useRolesOfUser();
+  const roles = useRolesOfUser(userIdParam);
   const { user, problem, isLoading, queryUser } = useUser(userIdParam);
   usePageTitle(user ? `User ${user.name}` : "User");
   useUserRolesLoad(userIdParam, roles);

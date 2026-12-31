@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResponseModel } from "@variamosple/variamos-components";
 import { useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
   type UserSortField,
   UsersFilter,
 } from "@/features/user-management/domain/Entity/UsersFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { useToast } from "@/shared/context/ToastContext";
 import {
   keptSort,
@@ -155,6 +157,7 @@ const useUserSearch = (
 };
 
 export const useUserList = () => {
+  const queryClient = useQueryClient();
   const {
     data: users,
     currentPage,
@@ -167,6 +170,7 @@ export const useUserList = () => {
   } = usePagedList<UsersFilter, User>({
     queryFunction: queryUsers,
     initialFilter: new UsersFilter(),
+    queryKeyPrefix: queryKeys.users.listAll,
   });
 
   const { restoredFilter, restoreKey } = useListQueryState(
@@ -175,7 +179,10 @@ export const useUserList = () => {
   );
 
   const dialogs = useUserDialogs();
-  const changes = useUserChanges(dialogs, () => onPageChange(currentPage));
+  const changes = useUserChanges(dialogs, () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.users.listAll });
+    onPageChange(currentPage);
+  });
 
   return {
     restoredFilter,

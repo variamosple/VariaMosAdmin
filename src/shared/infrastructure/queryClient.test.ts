@@ -92,12 +92,12 @@ describe("queryClient infrastructure", () => {
       expect(defaults.mutations?.retry).toBe(false);
     });
 
-    it("disables retries and lingering GC timers for test clients", () => {
+    it("disables retries and GC timers for test clients", () => {
       const client = createTestQueryClient();
       const defaults = client.getDefaultOptions();
 
       expect(defaults.queries?.retry).toBe(false);
-      expect(defaults.queries?.gcTime).toBe(0);
+      expect(defaults.queries?.gcTime).toBe(Number.POSITIVE_INFINITY);
       expect(defaults.mutations?.retry).toBe(false);
     });
   });

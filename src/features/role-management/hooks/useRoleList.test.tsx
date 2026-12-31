@@ -1,12 +1,16 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { usePaginatedQuery } from "@variamosple/variamos-components";
 import { HttpResponse, http } from "msw";
 import type { Role } from "@/features/role-management/domain/Entity/Role";
 import { SYSTEM_ERROR_MESSAGE } from "@/shared/api/errorMessages";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { AppConfig } from "@/shared/infrastructure/AppConfig";
 import { server } from "@/shared/tests/mocks/server";
 import { QueryMemoryRouter as MemoryRouter } from "@/shared/tests/queryTestUtils";
 import { useRoleList } from "./useRoleList";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 const mockPushToast = vi.fn();
 const mockRemoveToast = vi.fn();
@@ -36,7 +40,6 @@ vi.mock("@variamosple/variamos-components", async () => {
         return this;
       }
     },
-    usePaginatedQuery: vi.fn(),
   };
 });
 
@@ -46,7 +49,7 @@ const apiTarget = (path: string) => {
 };
 
 describe("useRoleList Hook", () => {
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
 
   let createRoleCalled = 0;
   let updateRoleCalled = 0;

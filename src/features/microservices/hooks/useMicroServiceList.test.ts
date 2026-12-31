@@ -1,13 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
-import {
-  ResponseModel,
-  usePaginatedQuery,
-} from "@variamosple/variamos-components";
-import { MemoryRouter } from "react-router-dom";
+import { ResponseModel } from "@variamosple/variamos-components";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+import { QueryMemoryRouter as MemoryRouter } from "@/shared/tests/queryTestUtils";
 import * as MicroServiceRepository from "../api/MicroServiceRepository";
 import type { ActionReceipt } from "../domain/actionFollowUp";
 import type { MicroService } from "../domain/Entity/MicroService";
 import { useMicroServiceList } from "./useMicroServiceList";
+
+vi.mock("@/shared/hooks/usePagedList", () => ({
+  usePagedList: vi.fn(),
+}));
 
 const mockLoadData = vi.fn();
 const mockOnPageChange = vi.fn();
@@ -33,7 +35,6 @@ vi.mock("@variamosple/variamos-components", async () => {
         return this;
       }
     },
-    usePaginatedQuery: vi.fn(),
   };
 });
 
@@ -41,7 +42,7 @@ describe("useMicroServiceList Hook", () => {
   let startMicroserviceSpy: import("vitest").MockInstance;
   let restartMicroserviceSpy: import("vitest").MockInstance;
   let stopMicroserviceSpy: import("vitest").MockInstance;
-  const usePaginatedQueryMock = usePaginatedQuery as import("vitest").Mock;
+  const usePaginatedQueryMock = usePagedList as import("vitest").Mock;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -78,6 +79,13 @@ describe("useMicroServiceList Hook", () => {
       isLoading: false,
       totalPages: 1,
       onPageChange: mockOnPageChange,
+      dataUpdatedAt: 0,
+      listState: {
+        isLoading: false,
+        error: null,
+        onRetry: vi.fn(),
+        isFiltered: false,
+      },
     });
   });
 
@@ -228,6 +236,13 @@ describe("useMicroServiceList Hook", () => {
       isLoading: false,
       totalPages: 1,
       onPageChange: mockOnPageChange,
+      dataUpdatedAt: 0,
+      listState: {
+        isLoading: false,
+        error: null,
+        onRetry: vi.fn(),
+        isFiltered: false,
+      },
     });
 
     beforeEach(() => {

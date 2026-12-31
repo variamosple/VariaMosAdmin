@@ -20,10 +20,14 @@ const paramsOf = (filter: object) =>
 
 export const queryActivityLogs = (
   filter: ActivityFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<ActivityEntry[]>> => {
   const failure =
     "Error when trying to read the activity journal, please try again later.";
-  return ADMIN_CLIENT.get("/v1/activity-logs", { params: paramsOf(filter) })
+  return ADMIN_CLIENT.get("/v1/activity-logs", {
+    params: paramsOf(filter),
+    signal,
+  })
     .then((response) =>
       parseResponse(activityEntriesSchema, response.data, failure),
     )
@@ -32,10 +36,14 @@ export const queryActivityLogs = (
 
 export const queryAccessLogs = (
   filter: AccessFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<AccessEntry[]>> => {
   const failure =
     "Error when trying to read the access journal, please try again later.";
-  return ADMIN_CLIENT.get("/v1/access-logs", { params: paramsOf(filter) })
+  return ADMIN_CLIENT.get("/v1/access-logs", {
+    params: paramsOf(filter),
+    signal,
+  })
     .then((response) =>
       parseResponse(accessEntriesSchema, response.data, failure),
     )

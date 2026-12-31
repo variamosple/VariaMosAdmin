@@ -99,13 +99,13 @@ export const createAppQueryClient = (): QueryClient =>
     },
   });
 
-/** Creates an isolated QueryClient for unit tests: no retries, no lingering GC timers. */
+/** Creates an isolated QueryClient for unit tests: no retries, no GC timers. */
 export const createTestQueryClient = (): QueryClient =>
   new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
-        gcTime: 0,
+        gcTime: Number.POSITIVE_INFINITY,
         refetchOnWindowFocus: false,
         refetchIntervalInBackground: false,
       },

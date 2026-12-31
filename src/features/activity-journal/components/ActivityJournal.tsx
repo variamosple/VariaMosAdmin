@@ -1,6 +1,7 @@
 import { type FC, Fragment, useState } from "react";
 import { Button, Col, Form, Row, Table } from "react-bootstrap";
 import { useForm } from "react-hook-form";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { DateTime } from "@/shared/components/DateTime";
 import { useTimeZone } from "@/shared/hooks/useTimeZone";
 import { queryActivityLogs } from "../api/JournalRepository";
@@ -55,7 +56,11 @@ const EntryDetails: FC<{ entry: ActivityEntry }> = ({ entry }) => (
 
 /** Who did which administration operation, and with what result. */
 export const ActivityJournal: FC = () => {
-  const journal = useJournal(queryActivityLogs, initialFilter);
+  const journal = useJournal(
+    queryActivityLogs,
+    initialFilter,
+    queryKeys.journal.activityAll,
+  );
   // The dates in the zone of "My account", as the metrics (FEA-16)
   const { timeZone } = useTimeZone();
   const { register, handleSubmit, reset } = useForm<ActivityFields>();

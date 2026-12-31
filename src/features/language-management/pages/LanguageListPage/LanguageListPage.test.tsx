@@ -12,83 +12,31 @@ const rights = vi.hoisted(() => ({
   ] as string[],
 }));
 
-vi.mock("@variamosple/variamos-components", async () => {
-  const React = await import("react");
-  const { useState, useCallback } = React;
-  return {
-    // The unsaved input and the discard confirmation of FormModal
-    ...(await (
-      await import("@/shared/tests/mocks/variamosComponents")
-    ).formInput()),
-    withPageVisit: <T,>(component: T): T => component,
-    useSession: () => ({
-      user: { id: "admin", permissions: rights.permissions },
-    }),
-    ResponseModel: class ResponseModel<T> {
-      errorCode?: number;
-      message?: string;
-      data?: T;
-      type: string;
-      constructor(type: string) {
-        this.type = type;
-      }
-      withError(code: number, msg: string) {
-        this.errorCode = code;
-        this.message = msg;
-        return this;
-      }
-    },
-    Paginator: () => <div data-testid="paginator">Paginator</div>,
-    usePaginatedQuery: <T, F>({
-      queryFunction,
-      initialFilter,
-    }: {
-      queryFunction: (filter: F) => Promise<{
-        errorCode?: number;
-        message?: string;
-        data?: T[];
-        type: string;
-      }>;
-      initialFilter: F;
-    }) => {
-      const [data, setData] = useState<T[]>([]);
-      const [currentPage, setCurrentPage] = useState(1);
-      const [totalPages, setTotalPages] = useState(1);
-      const [isLoading, setIsLoading] = useState(false);
-
-      const loadData = useCallback(
-        async (filter: F) => {
-          setIsLoading(true);
-          const response = await queryFunction(filter);
-          if (!response.errorCode) {
-            setData(response.data ?? []);
-            setTotalPages(1);
-          }
-          setIsLoading(false);
-          return response;
-        },
-        [queryFunction],
-      );
-
-      const onPageChange = useCallback(
-        (page: number) => {
-          setCurrentPage(page);
-          loadData({ ...initialFilter, page });
-        },
-        [loadData, initialFilter],
-      );
-
-      return {
-        data,
-        currentPage,
-        loadData,
-        isLoading,
-        totalPages,
-        onPageChange,
-      };
-    },
-  };
-});
+vi.mock("@variamosple/variamos-components", async () => ({
+  // The unsaved input and the discard confirmation of FormModal
+  ...(await (
+    await import("@/shared/tests/mocks/variamosComponents")
+  ).formInput()),
+  withPageVisit: <T,>(component: T): T => component,
+  useSession: () => ({
+    user: { id: "admin", permissions: rights.permissions },
+  }),
+  ResponseModel: class ResponseModel<T> {
+    errorCode?: number;
+    message?: string;
+    data?: T;
+    type: string;
+    constructor(type: string) {
+      this.type = type;
+    }
+    withError(code: number, msg: string) {
+      this.errorCode = code;
+      this.message = msg;
+      return this;
+    }
+  },
+  Paginator: () => <div data-testid="paginator">Paginator</div>,
+}));
 
 // Mock the shared ConfirmationModal
 vi.mock("@/shared/components/ConfirmationModal", async () => {

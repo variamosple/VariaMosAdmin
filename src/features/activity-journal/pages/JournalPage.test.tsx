@@ -8,17 +8,15 @@ import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import type { AccessEntry, ActivityEntry } from "../domain/JournalEntry";
 import { JournalPage } from "./JournalPage";
 
-// The real paging hook, paginator and models, without the library styles
-// that the global mock avoids: the page is tested as it runs
+// The real paginator and models, without the library styles that the global
+// mock avoids: the page is tested as it runs
 vi.mock("@variamosple/variamos-components", async () => {
   const dist = "@variamosple/variamos-components/dist";
-  const [hook, paginator, response] = await Promise.all([
-    import(`${dist}/Hooks/usePaginatedQuery.js`),
+  const [paginator, response] = await Promise.all([
     import(`${dist}/Components/Paginator/index.js`),
     import(`${dist}/Model/ResponseModel.js`),
   ]);
   return {
-    usePaginatedQuery: hook.usePaginatedQuery,
     Paginator: paginator.Paginator,
     ResponseModel: response.ResponseModel,
     withPageVisit: <T,>(component: T): T => component,

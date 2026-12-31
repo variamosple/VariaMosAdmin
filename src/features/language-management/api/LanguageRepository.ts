@@ -30,10 +30,11 @@ const refused = <T>(transactionId: string, message: string) =>
 
 export const queryLanguages = (
   filter: LanguagesFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Language[]>> => {
   const failure =
     "Error when trying to query language, please try again later.";
-  return LANGUAGES_CLIENT.get("/v1/admin/languages", { params: filter })
+  return LANGUAGES_CLIENT.get("/v1/admin/languages", { params: filter, signal })
     .then((response) => parseResponse(languagesSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
