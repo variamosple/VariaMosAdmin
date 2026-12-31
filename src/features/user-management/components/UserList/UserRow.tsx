@@ -1,5 +1,6 @@
-import { useQuery, useRouter } from "@variamosple/variamos-components";
-import { type FC, useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@variamosple/variamos-components";
+import { type FC, useState } from "react";
 import {
   Accordion,
   Alert,
@@ -23,9 +24,11 @@ import {
   type User,
 } from "@/features/user-management/domain/Entity/User";
 import { UserRoleFilter } from "@/features/user-management/domain/Entity/UserRoleFilter";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { DateTime } from "@/shared/components/DateTime";
 import { IconButton } from "@/shared/components/IconButton";
 import { StoredValueFlag } from "@/shared/components/StoredValueFlag";
+import { unwrapQueryResponse } from "@/shared/infrastructure/queryClient";
 
 /** An action left out is not offered: the account has no right to it (FEB-04). */
 export interface UserRowProps {
@@ -46,25 +49,28 @@ export const UserRowComponent: FC<UserRowProps> = ({
   const [show, setShow] = useState(false);
   const { navigate } = useRouter();
 
+  const userId = user.id ?? "";
   const {
-    loadData,
-    isLoading,
     data = [],
-    isLoaded,
-    // A mocked library hook may leave it out
-    error = null,
-  } = useQuery<UserRoleFilter, RoleDetails[]>({
-    queryFunction: queryUserRolesDetails,
-    initialFilter: new UserRoleFilter(user.id),
+    isFetching: isLoading,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.users.roleDetails(userId),
+    queryFn: async ({ signal }) => {
+      const response = unwrapQueryResponse(
+        await queryUserRolesDetails(new UserRoleFilter(userId), signal),
+        "Error when trying to query the user roles with details, please try again later.",
+      );
+      return response.data ?? [];
+    },
+    enabled: show && Boolean(userId),
   });
 
-  const loadRoles = useCallback(() => {
-    if (user.id) void loadData(new UserRoleFilter(user.id));
-  }, [user.id, loadData]);
-
-  useEffect(() => {
-    if (show && !isLoading && !isLoaded) loadRoles();
-  }, [show, loadRoles, isLoading, isLoaded]);
+  const error = queryError instanceof Error ? queryError.message : null;
+  const loadRoles = () => {
+    if (userId) void refetch();
+  };
 
   return (
     <>

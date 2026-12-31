@@ -1,35 +1,27 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createUserMock } from "@/shared/tests/factories";
 import { itemAt } from "@/shared/tests/itemAt";
+import { renderWithQuery as render } from "@/shared/tests/queryTestUtils";
 import type { User } from "../../domain/Entity/User";
 import { UserList } from "./index";
 
 const mockNavigate = vi.fn();
-vi.mock("@variamosple/variamos-components", async () => {
-  return {
-    Paginator: () => <div data-testid="paginator">Paginator</div>,
-    useRouter: () => ({
-      navigate: mockNavigate,
-    }),
-    useQuery: () => ({
-      loadData: vi.fn(),
-      isLoading: false,
-      data: [],
-      filter: {},
-      isLoaded: true,
-    }),
-    ResponseModel: class ResponseModel<T = undefined> {
-      errorCode?: number;
-      message?: string;
-      data?: T;
-      type: string;
-      constructor(type: string) {
-        this.type = type;
-      }
-    },
-  };
-});
+vi.mock("@variamosple/variamos-components", async () => ({
+  Paginator: () => <div data-testid="paginator">Paginator</div>,
+  useRouter: () => ({
+    navigate: mockNavigate,
+  }),
+  ResponseModel: class ResponseModel<T = undefined> {
+    errorCode?: number;
+    message?: string;
+    data?: T;
+    type: string;
+    constructor(type: string) {
+      this.type = type;
+    }
+  },
+}));
 
 const mockUsers: User[] = [
   createUserMock({

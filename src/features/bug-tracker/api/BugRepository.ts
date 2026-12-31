@@ -31,9 +31,12 @@ export interface NewBug {
   component?: string;
 }
 
-export const queryBugs = (filter: BugFilter): Promise<ResponseModel<Bug[]>> => {
+export const queryBugs = (
+  filter: BugFilter,
+  signal?: AbortSignal,
+): Promise<ResponseModel<Bug[]>> => {
   const failure = "Error when trying to query bugs, please try again later.";
-  return ADMIN_CLIENT.get("/bugs", { params: filter })
+  return ADMIN_CLIENT.get("/bugs", { params: filter, signal })
     .then((response) => parseResponse(bugsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
@@ -183,10 +186,11 @@ export const syncBugs = (): Promise<ResponseModel<void>> => {
 
 export const queryLocalBugs = (
   filter: BugFilter,
+  signal?: AbortSignal,
 ): Promise<ResponseModel<Bug[]>> => {
   const failure =
     "Error when trying to query local bugs, please try again later.";
-  return ADMIN_CLIENT.get("/bugs/local", { params: filter })
+  return ADMIN_CLIENT.get("/bugs/local", { params: filter, signal })
     .then((response) => parseResponse(bugsSchema, response.data, failure))
     .catch((error) => toErrorResponse(error, failure));
 };
